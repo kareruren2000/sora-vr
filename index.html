@@ -176,7 +176,8 @@
         <span>🔭 <ruby>観察<rt>かんさつ</rt></ruby>モード</span>
         <button id="btn-reset-cam" class="text-[10px] text-sky-300 hover:underline">カメラ<ruby>戻<rt>もど</rt></ruby>す</button>
       </div>
-      <div class="grid grid-cols-3 gap-1.5">
+      <div class="grid grid-cols-4 gap-1.5">
+        <button id="btn-now" class="btn-chip rounded-xl py-1.5 text-xs font-extrabold border-emerald-400/60 bg-emerald-900/55 hover:bg-emerald-700/80 text-emerald-100">🕒 <ruby>今<rt>いま</rt></ruby></button>
         <button id="mode-normal" class="btn-chip active rounded-xl py-1.5 text-xs font-bold"><ruby>通常<rt>つうじょう</rt></ruby></button>
         <button id="mode-solar" class="btn-chip rounded-xl py-1.5 text-xs font-bold">🌑 <ruby>日食<rt>にっしょく</rt></ruby></button>
         <button id="mode-lunar" class="btn-chip rounded-xl py-1.5 text-xs font-bold">🔴 <ruby>月食<rt>げっしょく</rt></ruby></button>
@@ -974,10 +975,10 @@
       // ------------------------------------------------------------
       // 5A. BUILD SPACE SCENE
       // ------------------------------------------------------------
-      const spaceAmbient = new THREE.AmbientLight(0x334155, 0.45);
+      const spaceAmbient = new THREE.AmbientLight(0x1e293b, 0.24);
       spaceScene.add(spaceAmbient);
 
-      const sunLight = new THREE.PointLight(0xfffbeb, 2.4, 300, 0.35);
+      const sunLight = new THREE.PointLight(0xfffbeb, 2.6, 400, 0);
       sunLight.position.set(0, 0, 0);
       spaceScene.add(sunLight);
 
@@ -1503,8 +1504,8 @@
 
       // Dedicated transparent scene for Desktop PiP Mini-Space overlay
       const miniSpaceScene = new THREE.Scene();
-      miniSpaceScene.add(new THREE.AmbientLight(0x475569, 0.55));
-      const miniSunLight = new THREE.PointLight(0xfffbeb, 2.5, 40, 0.4);
+      miniSpaceScene.add(new THREE.AmbientLight(0x1e293b, 0.26));
+      const miniSunLight = new THREE.PointLight(0xfffbeb, 2.6, 50, 0);
       miniSpaceScene.add(miniSunLight);
       const desktopMiniSpace = createMiniSpaceModel(0.82);
       miniSpaceScene.add(desktopMiniSpace.root);
@@ -1809,9 +1810,12 @@
         // Axial tilt toward -X (so North Pole leans toward Sun when Earth is at +X Summer Solstice)
         earthTiltGroup.rotation.set(0, 0, tiltRad);
 
-        // Earth spin synced so Japan (139°E) faces Sun at 12:00 noon
-        const sunDirAngle = Math.atan2(-ex, -ez); // direction from Earth to Sun in XZ
-        earthSpinGroup.rotation.y = sunDirAngle + H_sun + Math.PI * 0.22;
+        // Exact Earth spin synced so Japan ("なゆ", 139°E) faces straight toward the Sun at 12:00 noon,
+        // sits on sunrise terminator at 06:00, sunset terminator at 18:00, and opposite the Sun at 00:00!
+        const toSunLocal = new THREE.Vector3(-ex, 0, -ez).applyAxisAngle(new THREE.Vector3(0, 0, 1), -tiltRad);
+        const sunLocalAngle = Math.atan2(toSunLocal.x, toSunLocal.z);
+        const japanLocalAngle = Math.atan2(japanPos.x, japanPos.z);
+        earthSpinGroup.rotation.y = sunLocalAngle - japanLocalAngle + H_sun;
 
         // Moon position in Earth System
         let effectiveMoonDeg = state.moonPhaseDeg;
@@ -2217,6 +2221,57 @@
         playTone(mode === 'normal' ? 440 : 660, 0.1, 'sine');
         updateSimulation();
       }
+      function syncToRealTimeNow() {
+        const now = new Date();
+        // 1. Local Time of Day (Rotation)
+        state.timeOfDay = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+        document.getElementById('slider-time').value = state.timeOfDay;
+
+        // 2. Solar Longitude / Season (days since Vernal Equinox ~Mar 20 09:00 UTC)
+        const vernal = new Date(Date.UTC(now.getUTCFullYear(), 2, 20, 9, 0, 0));
+        const daysSinceVernal = (now.getTime() - vernal.getTime()) / 86400000;
+        state.seasonDeg = (((daysSinceVernal / 365.2422) * 360) % 360 + 360) % 360;
+        document.getElementById('slider-season').value = Math.round(state.seasonDeg);
+        setActiveGroup(seasonBtns, '');
+
+        // 3. Real Lunar Phase (Synodic Month = 29.53058867 days since 2000-01-06 18:14 UTC New Moon)
+        const synodic = 29.53058867;
+        const refNewMoon = Date.UTC(2000, 0, 6, 18, 14, 0);
+        const daysSinceNew = (now.getTime() - refNewMoon) / 86400000;
+        const moonFrac = (((daysSinceNew % synodic) + synodic) % synodic) / synodic;
+        state.moonPhaseDeg = moonFrac * 360;
+        document.getElementById('slider-moon').value = Math.round(state.moonPhaseDeg);
+        setActiveGroup(moonBtns, '');
+
+        // 4. Real Earth axial tilt & Normal mode, pause playback
+        state.axialTiltDeg = 23.4;
+        document.getElementById('slider-tilt').value = 23.4;
+        setActiveGroup(tiltBtns, 'btn-tilt-23');
+
+        state.playRotation = false;
+        state.playRevolution = false;
+        state.playMoon = false;
+        state.playEclipse = false;
+        document.getElementById('btn-play-rot').textContent = '▶ 自転を再生';
+        document.getElementById('btn-play-rot').classList.remove('active');
+        document.getElementById('btn-play-rev').textContent = '▶ 公転をゆっくり再生';
+        document.getElementById('btn-play-rev').classList.remove('active');
+        document.getElementById('btn-play-moon').textContent = '▶ 月を回す';
+        document.getElementById('btn-play-moon').classList.remove('active');
+
+        if (state.mode !== 'normal') switchMode('normal');
+        playTone(740, 0.1, 'triangle');
+        updateSimulation();
+
+        const yStr = now.getFullYear();
+        const mStr = now.getMonth() + 1;
+        const dStr = now.getDate();
+        const hStr = String(now.getHours()).padStart(2, '0');
+        const minStr = String(now.getMinutes()).padStart(2, '0');
+        showToast(`🕒 今（${yStr}年${mStr}月${dStr}日 ${hStr}:${minStr}）の地球・太陽・月の位置にあわせたよ！`);
+      }
+
+      document.getElementById('btn-now').addEventListener('click', syncToRealTimeNow);
       document.getElementById('mode-normal').addEventListener('click', () => switchMode('normal'));
       document.getElementById('mode-solar').addEventListener('click', () => switchMode('solar'));
       document.getElementById('mode-lunar').addEventListener('click', () => switchMode('lunar'));
@@ -2499,6 +2554,7 @@
           if (activeStyle === 'blue') ctx.fillStyle = hovered ? '#38bdf8' : '#0284c7';
           else if (activeStyle === 'amber') ctx.fillStyle = hovered ? '#fb923c' : '#d97706';
           else if (activeStyle === 'rose') ctx.fillStyle = hovered ? '#fb7185' : '#e11d48';
+          else if (activeStyle === 'emerald') ctx.fillStyle = hovered ? '#34d399' : '#059669';
           else ctx.fillStyle = hovered ? 'rgba(51, 65, 85, 0.98)' : 'rgba(30, 41, 59, 0.88)';
           ctx.fill();
           ctx.strokeStyle = hovered ? '#ffffff' : (activeStyle ? '#bae6fd' : 'rgba(148, 163, 184, 0.4)');
@@ -2630,11 +2686,12 @@
         addButton('vr-view-earth', 32 + (vw + vg) * 3, y, vw, 62, '🌕 月と影', 'つきとかげ', state.view === 'earth-close' ? 'blue' : null, () => switchView('earth-close'));
         y += 78;
 
-        // --- ROW 2: OBSERVATION MODE ---
-        const mw = 311, mg = 14;
-        addButton('vr-mode-normal', 32, y, mw, 58, '通常モード', 'つうじょう', state.mode === 'normal' ? 'blue' : null, () => switchMode('normal'));
-        addButton('vr-mode-solar', 32 + (mw + mg), y, mw, 58, '🌑 日食モード', 'にっしょく', state.mode === 'solar' ? 'amber' : null, () => switchMode('solar'));
-        addButton('vr-mode-lunar', 32 + (mw + mg) * 2, y, mw, 58, '🔴 月食モード', 'げっしょく', state.mode === 'lunar' ? 'rose' : null, () => switchMode('lunar'));
+        // --- ROW 2: NOW & OBSERVATION MODE ---
+        const mw = 230, mg = 12;
+        addButton('vr-btn-now', 32, y, mw, 58, '🕒 今(いま)', 'げんざいじこく', 'emerald', () => syncToRealTimeNow());
+        addButton('vr-mode-normal', 32 + (mw + mg), y, mw, 58, '通常モード', 'つうじょう', state.mode === 'normal' ? 'blue' : null, () => switchMode('normal'));
+        addButton('vr-mode-solar', 32 + (mw + mg) * 2, y, mw, 58, '🌑 日食', 'にっしょく', state.mode === 'solar' ? 'amber' : null, () => switchMode('solar'));
+        addButton('vr-mode-lunar', 32 + (mw + mg) * 3, y, mw, 58, '🔴 月食', 'げっしょく', state.mode === 'lunar' ? 'rose' : null, () => switchMode('lunar'));
         y += 74;
 
         // Conditional Eclipse Slider
