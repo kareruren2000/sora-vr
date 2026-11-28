@@ -80,14 +80,72 @@
     }
     .btn-chip rt { color: #e0f2fe; font-size: 0.6em; }
     #guide-text rt { color: #93c5fd; font-size: 0.64em; }
+
+    /* ============================================================
+       AUTO-DETECTED MOBILE / SMARTPHONE RESPONSIVE LAYOUT
+       ============================================================ */
+    #mobile-dock { display: none; }
+    body.is-mobile #mobile-dock { display: flex; }
+    body.is-mobile #brand-card { display: none; }
+    body.is-mobile #top-header {
+      top: 6px; left: 6px; right: 6px; gap: 4px; flex-wrap: nowrap;
+    }
+    body.is-mobile #view-switcher {
+      flex: 1; justify-content: space-between; padding: 4px; gap: 3px;
+    }
+    body.is-mobile #view-switcher .btn-chip {
+      flex: 1; justify-content: center; padding: 6px 4px; font-size: 11px;
+    }
+    body.is-mobile #btn-vr.vr-unsupported { display: none; }
+    body.is-mobile #btn-toggle-panel { display: none; }
+
+    /* Compact horizontal telemetry bar on mobile */
+    body.is-mobile #telemetry-aside {
+      top: 56px; left: 6px; right: 6px; width: auto;
+      flex-direction: row; gap: 6px; align-items: stretch;
+    }
+    body.is-mobile #moon-card {
+      flex: 0.95; padding: 6px 8px; border-radius: 14px;
+    }
+    body.is-mobile #moon-phase-canvas { width: 38px; height: 38px; }
+    body.is-mobile #moon-phase-name { font-size: 12px; }
+    body.is-mobile #telemetry-card {
+      flex: 1.15; padding: 6px 8px; border-radius: 14px; font-size: 10px;
+    }
+    body.is-mobile #telemetry-card .grid { gap: 4px; }
+
+    /* Slide-up Bottom Sheet Control Panel on mobile */
+    body.is-mobile #control-panel {
+      top: auto; left: 8px; right: 8px; bottom: 64px;
+      width: auto; max-height: 48vh; border-radius: 20px;
+      padding: 12px; gap: 8px;
+      transform: translateY(120%); opacity: 0; pointer-events: none;
+    }
+    body.is-mobile #control-panel.mobile-open {
+      transform: translateY(0); opacity: 1; pointer-events: auto;
+    }
+
+    /* Compact Guide Footer on mobile (toggleable from dock) */
+    body.is-mobile #guide-footer {
+      bottom: 66px; left: 8px; right: 8px;
+    }
+    body.is-mobile #guide-footer.mobile-hidden { display: none; }
+    body.is-mobile #guide-footer .glass-panel { padding: 8px 12px; border-radius: 16px; }
+    body.is-mobile #guide-text { font-size: 11px; line-height: 1.45; }
+
+    /* Compact Mini-Space View on mobile */
+    body.is-mobile #mini-space-frame {
+      width: 152px; height: 124px; right: 8px; bottom: 68px; border-radius: 14px;
+    }
+    body.is-mobile.mobile-sheet-open #mini-space-frame { display: none !important; }
   </style>
 </head>
 <body>
   <div id="canvas-container"></div>
 
   <!-- Top Bar -->
-  <header class="fixed top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto">
+  <header id="top-header" class="fixed top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div id="brand-card" class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto">
       <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center text-base font-extrabold shadow-inner">
         🌍
       </div>
@@ -98,7 +156,7 @@
     </div>
 
     <!-- Viewpoint Switcher -->
-    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto flex-wrap">
+    <div id="view-switcher" class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto flex-wrap">
       <button id="view-space" class="btn-chip active rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1">
         <span>🚀</span><span><ruby>宇宙<rt>うちゅう</rt></ruby></span>
       </button>
@@ -128,9 +186,9 @@
   </header>
 
   <!-- Right Floating Moon Phase & Shadow Telemetry Card -->
-  <aside class="fixed top-16 sm:top-20 right-2.5 z-10 flex flex-col gap-2 pointer-events-none w-48 sm:w-56">
+  <aside id="telemetry-aside" class="fixed top-16 sm:top-20 right-2.5 z-10 flex flex-col gap-2 pointer-events-none w-48 sm:w-56">
     <!-- Moon Phase Mini View -->
-    <div class="glass-panel rounded-2xl p-2.5 pointer-events-auto">
+    <div id="moon-card" class="glass-panel rounded-2xl p-2.5 pointer-events-auto">
       <div class="flex items-center justify-between mb-1">
         <span class="text-[11px] font-bold text-sky-300"><ruby>地球<rt>ちきゅう</rt></ruby>から<ruby>見<rt>み</rt></ruby>た<ruby>月<rt>つき</rt></ruby></span>
         <span id="moon-age-label" class="text-[10px] font-semibold text-slate-300"><ruby>月齢<rt>げつれい</rt></ruby> 14.8</span>
@@ -267,7 +325,7 @@
   </aside>
 
   <!-- Bottom Learning Guide Bar -->
-  <footer class="fixed bottom-2.5 left-2.5 right-2.5 z-20 pointer-events-none flex justify-center">
+  <footer id="guide-footer" class="fixed bottom-2.5 left-2.5 right-2.5 z-20 pointer-events-none flex justify-center">
     <div class="glass-panel rounded-2xl px-4 py-2.5 max-w-3xl w-full pointer-events-auto flex items-start sm:items-center gap-3">
       <div class="text-xl sm:text-2xl shrink-0" id="guide-icon">💡</div>
       <div class="min-w-0 flex-1">
@@ -289,6 +347,22 @@
       <span class="text-[10px] font-bold text-pink-300">👧 なゆ</span>
     </div>
   </div>
+
+  <!-- Mobile Bottom Quick Dock (Auto-shown only on Smartphones) -->
+  <nav id="mobile-dock" class="fixed bottom-2 left-2 right-2 z-30 glass-panel rounded-2xl p-1.5 items-center justify-between gap-1.5">
+    <button id="mob-btn-panel" class="btn-chip active rounded-xl py-2 px-2.5 text-xs font-extrabold flex-1 flex items-center justify-center gap-1">
+      <span>⚙️</span><span><ruby>操作<rt>そうさ</rt></ruby></span>
+    </button>
+    <button id="mob-btn-now" class="btn-chip rounded-xl py-2 px-2 text-xs font-extrabold border-emerald-400/60 bg-emerald-900/55 text-emerald-100 flex items-center justify-center gap-1">
+      <span>🕒</span><span><ruby>今<rt>いま</rt></ruby></span>
+    </button>
+    <button id="mob-btn-rot" class="btn-chip rounded-xl py-2 px-2 text-xs font-bold flex items-center justify-center gap-1">
+      <span>▶</span><span><ruby>自転<rt>じてん</rt></ruby></span>
+    </button>
+    <button id="mob-btn-guide" class="btn-chip rounded-xl py-2 px-2 text-xs font-bold flex items-center justify-center gap-1">
+      <span>💡</span><span><ruby>解説<rt>かいせつ</rt></ruby></span>
+    </button>
+  </nav>
 
   <!-- Toast for VR Info -->
   <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 glass-panel rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold text-sky-100 opacity-0 pointer-events-none transition-opacity duration-300 text-center max-w-md"></div>
@@ -2405,14 +2479,96 @@
         e.currentTarget.textContent = state.soundEnabled ? '🔊' : '🔇';
         if (state.soundEnabled) playTone(560, 0.07);
       });
-      document.getElementById('btn-toggle-panel').addEventListener('click', () => {
+      let isMobileLayout = false;
+      let mobileGuideVisible = false;
+
+      function applyResponsiveLayout(forceInit = false) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        const nextMobile = (w < 768) || (isTouchDevice && w < 860 && h > w);
+
+        const panel = document.getElementById('control-panel');
+        const guideFooter = document.getElementById('guide-footer');
+        const mobPanelBtn = document.getElementById('mob-btn-panel');
+        const mobGuideBtn = document.getElementById('mob-btn-guide');
+
+        if (nextMobile !== isMobileLayout || forceInit) {
+          isMobileLayout = nextMobile;
+          document.body.classList.toggle('is-mobile', isMobileLayout);
+          if (isMobileLayout) {
+            // Start with bottom sheet closed & guide collapsed on smartphone so 3D view is wide open
+            state.panelOpen = false;
+            mobileGuideVisible = false;
+            panel.style.transform = '';
+            panel.style.opacity = '';
+            panel.style.pointerEvents = '';
+            panel.classList.remove('mobile-open');
+            document.body.classList.remove('mobile-sheet-open');
+            guideFooter.classList.add('mobile-hidden');
+            mobPanelBtn.classList.remove('active');
+            mobGuideBtn.classList.remove('active');
+            camera.fov = (h > w) ? 62 : 54;
+          } else {
+            // Desktop layout: side panel open & guide visible
+            state.panelOpen = true;
+            panel.classList.remove('mobile-open');
+            document.body.classList.remove('mobile-sheet-open');
+            panel.style.transform = 'translateX(0)';
+            panel.style.opacity = '1';
+            panel.style.pointerEvents = 'auto';
+            guideFooter.classList.remove('mobile-hidden');
+            camera.fov = 52;
+          }
+          camera.updateProjectionMatrix();
+        }
+      }
+
+      function toggleControlPanel() {
         state.panelOpen = !state.panelOpen;
         const panel = document.getElementById('control-panel');
-        panel.style.transform = state.panelOpen ? 'translateX(0)' : 'translateX(-115%)';
-        panel.style.opacity = state.panelOpen ? '1' : '0';
-        panel.style.pointerEvents = state.panelOpen ? 'auto' : 'none';
+        const mobPanelBtn = document.getElementById('mob-btn-panel');
+        const guideFooter = document.getElementById('guide-footer');
+        if (isMobileLayout) {
+          panel.classList.toggle('mobile-open', state.panelOpen);
+          document.body.classList.toggle('mobile-sheet-open', state.panelOpen);
+          mobPanelBtn.classList.toggle('active', state.panelOpen);
+          if (state.panelOpen) {
+            mobileGuideVisible = false;
+            guideFooter.classList.add('mobile-hidden');
+            document.getElementById('mob-btn-guide').classList.remove('active');
+          }
+        } else {
+          panel.style.transform = state.panelOpen ? 'translateX(0)' : 'translateX(-115%)';
+          panel.style.opacity = state.panelOpen ? '1' : '0';
+          panel.style.pointerEvents = state.panelOpen ? 'auto' : 'none';
+        }
         playTone(440, 0.05);
+      }
+
+      document.getElementById('btn-toggle-panel').addEventListener('click', toggleControlPanel);
+      document.getElementById('mob-btn-panel').addEventListener('click', toggleControlPanel);
+      document.getElementById('mob-btn-now').addEventListener('click', () => syncToRealTimeNow());
+      document.getElementById('mob-btn-rot').addEventListener('click', () => {
+        document.getElementById('btn-play-rot').click();
+        const mobRot = document.getElementById('mob-btn-rot');
+        mobRot.classList.toggle('active', state.playRotation);
+        mobRot.innerHTML = state.playRotation
+          ? '<span>⏸</span><span><ruby>停止<rt>ていし</rt></ruby></span>'
+          : '<span>▶</span><span><ruby>自転<rt>じてん</rt></ruby></span>';
       });
+      document.getElementById('mob-btn-guide').addEventListener('click', () => {
+        mobileGuideVisible = !mobileGuideVisible;
+        const guideFooter = document.getElementById('guide-footer');
+        guideFooter.classList.toggle('mobile-hidden', !mobileGuideVisible);
+        document.getElementById('mob-btn-guide').classList.toggle('active', mobileGuideVisible);
+        if (mobileGuideVisible && state.panelOpen && isMobileLayout) {
+          toggleControlPanel();
+        }
+        playTone(500, 0.05);
+      });
+
+      applyResponsiveLayout(true);
 
       // ============================================================
       // 12. WEBXR (META QUEST) SUPPORT
@@ -2422,14 +2578,18 @@
       const vrLabel = document.getElementById('vr-label');
 
       async function checkXRSupport() {
+        let supported = false;
         if ('xr' in navigator && navigator.xr) {
           try {
-            const supported = await navigator.xr.isSessionSupported('immersive-vr');
-            if (supported) {
-              vrLabel.textContent = 'VRに入る';
-              btnVr.classList.add('border-sky-400', 'text-white');
-            }
+            supported = await navigator.xr.isSessionSupported('immersive-vr');
           } catch (e) {}
+        }
+        if (supported) {
+          vrLabel.textContent = 'VRに入る';
+          btnVr.classList.add('border-sky-400', 'text-white');
+          btnVr.classList.remove('vr-unsupported');
+        } else {
+          btnVr.classList.add('vr-unsupported');
         }
       }
       checkXRSupport();
@@ -2981,6 +3141,7 @@
       // 13. RESIZE & MAIN ANIMATION LOOP
       // ============================================================
       function onResize() {
+        applyResponsiveLayout(false);
         const w = container.clientWidth || window.innerWidth;
         const h = container.clientHeight || window.innerHeight;
         camera.aspect = w / h;
