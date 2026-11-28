@@ -1819,6 +1819,7 @@
         }
         drawMoonPhaseHUD();
         updateLearningGuide(shortSeasonHtml, isAus, sunAltDeg);
+        if (typeof markVRPanelDirty === 'function') markVRPanelDirty();
       }
 
       function updateLearningGuide(shortSeasonHtml, isAus, sunAltDeg) {
@@ -2090,19 +2091,449 @@
       }
       checkXRSupport();
 
-      // Quest Controller interactions in VR:
-      // Right trigger cycles viewpoint; Left trigger toggles rotation playback
-      const ctrl0 = renderer.xr.getController(0);
-      const ctrl1 = renderer.xr.getController(1);
-      ctrl0.addEventListener('selectstart', () => {
-        const order = ['space', 'japan', 'aus', 'earth-close'];
-        const next = order[(order.indexOf(state.view) + 1) % order.length];
-        switchView(next);
+      // ============================================================
+      // 12B. 3D VR INTERACTIVE CONTROL PANEL (Laser Pointer + Sliders)
+      // ============================================================
+      const VR_CANVAS_W = 1024;
+      const VR_CANVAS_H = 1280;
+      const vrCanvas = document.createElement('canvas');
+      vrCanvas.width = VR_CANVAS_W;
+      vrCanvas.height = VR_CANVAS_H;
+      const vrCtx = vrCanvas.getContext('2d');
+      const vrTexture = new THREE.CanvasTexture(vrCanvas);
+      vrTexture.minFilter = THREE.LinearFilter;
+      vrTexture.magFilter = THREE.LinearFilter;
+
+      const vrPanelGroup = new THREE.Group();
+      vrPanelGroup.visible = false;
+      cameraRig.add(vrPanelGroup);
+
+      const vrPanelMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.18, 1.475),
+        new THREE.MeshBasicMaterial({ map: vrTexture, transparent: true, side: THREE.DoubleSide })
+      );
+      vrPanelGroup.add(vrPanelMesh);
+
+      // Subtle glowing border frame behind the VR panel
+      const vrPanelBorder = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.205, 1.50),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 })
+      );
+      vrPanelBorder.position.z = -0.004;
+      vrPanelGroup.add(vrPanelBorder);
+
+      // Glowing laser hit dot on the VR panel
+      const vrCursorDot = new THREE.Mesh(
+        new THREE.CircleGeometry(0.014, 16),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false })
+      );
+      vrCursorDot.position.z = 0.005;
+      vrCursorDot.visible = false;
+      vrPanelGroup.add(vrCursorDot);
+
+      const vrUI = {
+        visible: true,
+        posMode: 'front', // 'front' | 'left'
+        dirty: true,
+        lastDraw: 0,
+        hoverId: null,
+        activeSlider: null, // { ctrlIndex, widget }
+        widgets: []
+      };
+
+      function applyVRPanelPlacement() {
+        if (vrUI.posMode === 'left') {
+          vrPanelGroup.position.set(-1.05, 1.24, -1.42);
+          vrPanelGroup.rotation.set(-0.08, 0.56, 0);
+        } else {
+          vrPanelGroup.position.set(0.0, 0.96, -1.68);
+          vrPanelGroup.rotation.set(-0.22, 0, 0);
+        }
+      }
+      applyVRPanelPlacement();
+
+      function markVRPanelDirty() {
+        vrUI.dirty = true;
+      }
+
+      function vrRoundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawVRPanel() {
+        vrUI.dirty = false;
+        vrUI.widgets = [];
+        const ctx = vrCtx;
+        const W = VR_CANVAS_W;
+        const H = VR_CANVAS_H;
+
+        ctx.clearRect(0, 0, W, H);
+        // Panel background
+        vrRoundRect(ctx, 8, 8, W - 16, H - 16, 32);
+        ctx.fillStyle = 'rgba(8, 15, 36, 0.90)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Helper: add interactive button
+        function addButton(id, x, y, w, h, label, sub, activeStyle, onClick) {
+          const hovered = vrUI.hoverId === id;
+          vrUI.widgets.push({ type: 'button', id, x, y, w, h, onClick });
+          vrRoundRect(ctx, x, y, w, h, 16);
+          if (activeStyle === 'blue') ctx.fillStyle = hovered ? '#38bdf8' : '#0284c7';
+          else if (activeStyle === 'amber') ctx.fillStyle = hovered ? '#fb923c' : '#d97706';
+          else if (activeStyle === 'rose') ctx.fillStyle = hovered ? '#fb7185' : '#e11d48';
+          else ctx.fillStyle = hovered ? 'rgba(51, 65, 85, 0.98)' : 'rgba(30, 41, 59, 0.88)';
+          ctx.fill();
+          ctx.strokeStyle = hovered ? '#ffffff' : (activeStyle ? '#bae6fd' : 'rgba(148, 163, 184, 0.4)');
+          ctx.lineWidth = hovered ? 3.5 : 2;
+          ctx.stroke();
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (sub) {
+            ctx.fillStyle = '#bae6fd';
+            ctx.font = '700 15px "M PLUS Rounded 1c", sans-serif';
+            ctx.fillText(sub, x + w / 2, y + h * 0.27);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 24px "M PLUS Rounded 1c", sans-serif';
+            ctx.fillText(label, x + w / 2, y + h * 0.66);
+          } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 24px "M PLUS Rounded 1c", sans-serif';
+            ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+          }
+        }
+
+        // Helper: add interactive slider
+        function addSlider(id, x, y, w, h, min, max, value, color, onChange) {
+          const hovered = vrUI.hoverId === id || (vrUI.activeSlider && vrUI.activeSlider.widget.id === id);
+          vrUI.widgets.push({ type: 'slider', id, x, y, w, h, min, max, onChange });
+          const ratio = Math.max(0, Math.min(1, (value - min) / (max - min)));
+          const cy = y + h / 2;
+          // Track
+          vrRoundRect(ctx, x, cy - 8, w, 16, 8);
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+          ctx.fill();
+          // Fill
+          vrRoundRect(ctx, x, cy - 8, Math.max(16, w * ratio), 16, 8);
+          ctx.fillStyle = color;
+          ctx.fill();
+          // Thumb
+          const tx = x + w * ratio;
+          ctx.beginPath();
+          ctx.arc(tx, cy, hovered ? 21 : 17, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 5;
+          ctx.stroke();
+        }
+
+        // --- HEADER + TELEMETRY + MOON MINI VIEW ---
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 32px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText('🌍 そらと宇宙(うちゅう)のVRラボ', 32, 54);
+
+        // Telemetry pills
+        const isAus = (state.view === 'aus');
+        const latDeg = isAus ? -35 : 35;
+        const decRad = getSolarDeclinationRad();
+        const H_sun = (state.timeOfDay - 12) * Math.PI / 12;
+        const sunVec = horizontalVec(latDeg * Math.PI / 180, decRad, H_sun, 1);
+        const sunAltDeg = Math.asin(Math.max(-1, Math.min(1, sunVec.y))) * 180 / Math.PI;
+        const dayLen = computeDayLengthHours(latDeg, decRad).toFixed(1);
+        let shadowInfo = '夜(影なし)';
+        if (sunVec.y > 0.03) {
+          const sx = -(sunVec.x / sunVec.y);
+          const sz = -(sunVec.z / sunVec.y);
+          const rLen = Math.hypot(sx, sz);
+          shadowInfo = `${rLen > 12 ? '12m+' : rLen.toFixed(2) + 'm'} (${getCompassDirJP(sx, sz)})`;
+        }
+
+        vrRoundRect(ctx, 32, 86, 670, 96, 18);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fcd34d';
+        ctx.font = '800 21px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText(isAus ? '📍 豪州(南緯35°)' : '📍 日本(北緯35°)', 48, 114);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '700 20px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText(`太陽の高さ: ${sunAltDeg > 0 ? sunAltDeg.toFixed(1) + '°' : '地平線の下'}   昼: ${dayLen}時間`, 255, 114);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillText(`棒1mの影(かげ): ${shadowInfo}`, 48, 154);
+
+        // Moon phase mini canvas copy on top-right
+        vrRoundRect(ctx, 718, 28, 274, 154, 18);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
+        ctx.stroke();
+        ctx.drawImage(moonCanvas, 734, 62, 102, 102);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = '700 18px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText('地球から見た月', 734, 46);
+        const effMoon = state.mode === 'solar' ? 0 : (state.mode === 'lunar' ? 180 : state.moonPhaseDeg);
+        const mInfo = getMoonPhaseInfo(effMoon);
+        ctx.fillStyle = '#fde047';
+        ctx.font = '800 22px "M PLUS Rounded 1c", sans-serif';
+        const mTitle = state.mode === 'solar' ? '日食' : (state.mode === 'lunar' ? '月食' : mInfo.name.split('（')[0]);
+        ctx.fillText(mTitle, 848, 96);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 18px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText(state.mode === 'normal' ? `月齢 ${mInfo.age}` : '一直線!', 848, 132);
+        ctx.fillText(state.mode === 'normal' ? `光 ${mInfo.illum}%` : (Math.abs(state.eclipseProgress) < 20 ? '皆既!' : '部分'), 848, 158);
+
+        let y = 202;
+
+        // --- ROW 1: VIEWPOINT ---
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 20px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText('🔭 視点(してん)ワープ', 32, y + 12);
+        y += 30;
+        const vw = 230, vg = 12;
+        addButton('vr-view-space', 32, y, vw, 62, '🚀 宇宙', 'うちゅう', state.view === 'space' ? 'blue' : null, () => switchView('space'));
+        addButton('vr-view-japan', 32 + (vw + vg), y, vw, 62, '🇯🇵 日本(北)', 'にほん・きた', state.view === 'japan' ? 'blue' : null, () => switchView('japan'));
+        addButton('vr-view-aus', 32 + (vw + vg) * 2, y, vw, 62, '🇦🇺 豪州(南)', 'ごうしゅう・みなみ', state.view === 'aus' ? 'blue' : null, () => switchView('aus'));
+        addButton('vr-view-earth', 32 + (vw + vg) * 3, y, vw, 62, '🌕 月と影', 'つきとかげ', state.view === 'earth-close' ? 'blue' : null, () => switchView('earth-close'));
+        y += 78;
+
+        // --- ROW 2: OBSERVATION MODE ---
+        const mw = 311, mg = 14;
+        addButton('vr-mode-normal', 32, y, mw, 58, '通常モード', 'つうじょう', state.mode === 'normal' ? 'blue' : null, () => switchMode('normal'));
+        addButton('vr-mode-solar', 32 + (mw + mg), y, mw, 58, '🌑 日食モード', 'にっしょく', state.mode === 'solar' ? 'amber' : null, () => switchMode('solar'));
+        addButton('vr-mode-lunar', 32 + (mw + mg) * 2, y, mw, 58, '🔴 月食モード', 'げっしょく', state.mode === 'lunar' ? 'rose' : null, () => switchMode('lunar'));
+        y += 74;
+
+        // Conditional Eclipse Slider
+        if (state.mode !== 'normal') {
+          vrRoundRect(ctx, 32, y, W - 64, 96, 18);
+          ctx.fillStyle = 'rgba(136, 19, 55, 0.42)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.55)';
+          ctx.stroke();
+          ctx.fillStyle = '#fecdd3';
+          ctx.font = '800 22px "M PLUS Rounded 1c", sans-serif';
+          ctx.fillText(state.mode === 'solar' ? '🌑 日食(にっしょく)の進みぐあい' : '🔴 月食(げっしょく)の進みぐあい', 50, y + 26);
+          addButton('vr-eclipse-play', 770, y + 12, 204, 44, state.playEclipse ? '⏸ 停止' : '▶ 自動再生', null, state.playEclipse ? 'rose' : null, () => {
+            document.getElementById('btn-eclipse-play').click();
+          });
+          addSlider('vr-slider-eclipse', 54, y + 52, 916, 36, -100, 100, state.eclipseProgress, '#fb7185', (val) => {
+            state.eclipseProgress = val;
+            document.getElementById('slider-eclipse').value = Math.round(val);
+            updateSimulation();
+          });
+          y += 110;
+        }
+
+        // --- ROW 3: TIME & ROTATION ---
+        vrRoundRect(ctx, 32, y, W - 64, 150, 18);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.fill();
+        const hh = Math.floor(state.timeOfDay) % 24;
+        const mm = Math.floor((state.timeOfDay - Math.floor(state.timeOfDay)) * 60);
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '800 22px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText(`☀️ 時刻(じこく)・自転(じてん)   ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, 50, y + 28);
+        addSlider('vr-slider-time', 54, y + 48, 916, 36, 0, 24, state.timeOfDay, '#fbbf24', (val) => {
+          state.timeOfDay = val;
+          document.getElementById('slider-time').value = val;
+          updateSimulation();
+        });
+        addButton('vr-play-rot', 50, y + 92, 270, 48, state.playRotation ? '⏸ 自転を停止' : '▶ 自転を再生', null, state.playRotation ? 'blue' : null, () => {
+          document.getElementById('btn-play-rot').click();
+        });
+        addButton('vr-time-9', 334, y + 92, 200, 48, '朝 9時', null, null, () => { document.getElementById('btn-time-morning').click(); });
+        addButton('vr-time-12', 548, y + 92, 200, 48, '正午 12時', null, null, () => { document.getElementById('btn-time-noon').click(); });
+        addButton('vr-time-21', 762, y + 92, 212, 48, '夜 21時', null, null, () => { document.getElementById('btn-time-night').click(); });
+        y += 164;
+
+        // --- ROW 4: SEASON & REVOLUTION ---
+        vrRoundRect(ctx, 32, y, W - 64, 150, 18);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.fill();
+        ctx.fillStyle = '#bae6fd';
+        ctx.font = '800 22px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText(`🌸 季節(きせつ)・公転(こうてん)   (${Math.round(state.seasonDeg)}°)`, 50, y + 28);
+        addSlider('vr-slider-season', 54, y + 48, 916, 36, 0, 360, state.seasonDeg, '#38bdf8', (val) => {
+          state.seasonDeg = val;
+          document.getElementById('slider-season').value = Math.round(val);
+          updateSimulation();
+        });
+        addButton('vr-s-spring', 50, y + 92, 165, 48, '春分', null, state.seasonDeg < 20 || state.seasonDeg > 340 ? 'blue' : null, () => setSeason(0, 'btn-spring'));
+        addButton('vr-s-summer', 227, y + 92, 165, 48, '夏至', null, Math.abs(state.seasonDeg - 90) < 20 ? 'blue' : null, () => setSeason(90, 'btn-summer'));
+        addButton('vr-s-autumn', 404, y + 92, 165, 48, '秋分', null, Math.abs(state.seasonDeg - 180) < 20 ? 'blue' : null, () => setSeason(180, 'btn-autumn'));
+        addButton('vr-s-winter', 581, y + 92, 165, 48, '冬至', null, Math.abs(state.seasonDeg - 270) < 20 ? 'blue' : null, () => setSeason(270, 'btn-winter'));
+        addButton('vr-play-rev', 758, y + 92, 216, 48, state.playRevolution ? '⏸ 停止' : '▶ 公転再生', null, state.playRevolution ? 'blue' : null, () => {
+          document.getElementById('btn-play-rev').click();
+        });
+        y += 164;
+
+        // --- ROW 5: AXIAL TILT ---
+        vrRoundRect(ctx, 32, y, W - 64, 146, 18);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.fill();
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = '800 22px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText(`🧭 地軸(ちじく)の傾き実験   ${state.axialTiltDeg.toFixed(1)}°`, 50, y + 28);
+        addSlider('vr-slider-tilt', 54, y + 48, 916, 36, 0, 45, state.axialTiltDeg, '#34d399', (val) => {
+          state.axialTiltDeg = val;
+          document.getElementById('slider-tilt').value = val.toFixed(1);
+          updateSimulation();
+        });
+        addButton('vr-tilt-0', 50, y + 90, 298, 46, '0° 傾きなし', null, state.axialTiltDeg < 1 ? 'blue' : null, () => setTilt(0, 'btn-tilt-0'));
+        addButton('vr-tilt-23', 362, y + 90, 298, 46, '23.4° 今の地球', null, Math.abs(state.axialTiltDeg - 23.4) < 1 ? 'blue' : null, () => setTilt(23.4, 'btn-tilt-23'));
+        addButton('vr-tilt-45', 674, y + 90, 300, 46, '45° 大傾き', null, state.axialTiltDeg > 43 ? 'blue' : null, () => setTilt(45, 'btn-tilt-45'));
+        y += 160;
+
+        // --- ROW 6: MOON ORBIT ---
+        vrRoundRect(ctx, 32, y, W - 64, 146, 18);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.fill();
+        ctx.fillStyle = '#fcd34d';
+        ctx.font = '800 22px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText(`🌙 月(つき)のいち・満ち欠け`, 50, y + 28);
+        addSlider('vr-slider-moon', 54, y + 48, 916, 36, 0, 360, state.moonPhaseDeg, '#f59e0b', (val) => {
+          if (state.mode !== 'normal') switchMode('normal');
+          state.moonPhaseDeg = val;
+          document.getElementById('slider-moon').value = Math.round(val);
+          updateSimulation();
+        });
+        addButton('vr-m-new', 50, y + 90, 165, 46, '新月', null, state.mode === 'normal' && (state.moonPhaseDeg < 15 || state.moonPhaseDeg > 345) ? 'blue' : null, () => setMoon(0, 'btn-moon-new'));
+        addButton('vr-m-first', 227, y + 90, 165, 46, '上弦', null, state.mode === 'normal' && Math.abs(state.moonPhaseDeg - 90) < 15 ? 'blue' : null, () => setMoon(90, 'btn-moon-first'));
+        addButton('vr-m-full', 404, y + 90, 165, 46, '満月', null, state.mode === 'normal' && Math.abs(state.moonPhaseDeg - 180) < 15 ? 'blue' : null, () => setMoon(180, 'btn-moon-full'));
+        addButton('vr-m-last', 581, y + 90, 165, 46, '下弦', null, state.mode === 'normal' && Math.abs(state.moonPhaseDeg - 270) < 15 ? 'blue' : null, () => setMoon(270, 'btn-moon-last'));
+        addButton('vr-play-moon', 758, y + 90, 216, 46, state.playMoon ? '⏸ 停止' : '▶ 月を回す', null, state.playMoon ? 'blue' : null, () => {
+          document.getElementById('btn-play-moon').click();
+        });
+        y += 160;
+
+        // --- ROW 7: TOGGLES & VR PANEL CONTROLS ---
+        const bw = 230, bg = 12;
+        addButton('vr-tog-const', 32, y, bw, 56, '✨ 星座ライン', null, state.showConstellations ? 'blue' : null, () => {
+          document.getElementById('toggle-constellations').click();
+        });
+        addButton('vr-tog-trail', 32 + (bw + bg), y, bw, 56, '📏 影の軌跡', null, state.showShadowTrail ? 'blue' : null, () => {
+          document.getElementById('toggle-shadow-trail').click();
+        });
+        addButton('vr-move-panel', 32 + (bw + bg) * 2, y, bw, 56, vrUI.posMode === 'front' ? '◀ 左へ移動' : '▶ 前へ移動', null, null, () => {
+          vrUI.posMode = vrUI.posMode === 'front' ? 'left' : 'front';
+          applyVRPanelPlacement();
+          playTone(540, 0.06);
+          markVRPanelDirty();
+        });
+        addButton('vr-hide-panel', 32 + (bw + bg) * 3, y, bw, 56, '🙈 かくす', null, null, () => {
+          vrUI.visible = false;
+          vrPanelGroup.visible = false;
+          playTone(360, 0.06);
+        });
+
+        // Footer hint inside VR
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 18px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText('ヒント：トリガーでボタンを押す＆スライダー移動 ／ 側面グリップボタンでパネルの表示・非表示', W / 2, H - 28);
+
+        vrTexture.needsUpdate = true;
+      }
+
+      // Quest Controllers + Laser Pointer Rays
+      const vrRaycaster = new THREE.Raycaster();
+      const vrTempMatrix = new THREE.Matrix4();
+      const vrControllers = [renderer.xr.getController(0), renderer.xr.getController(1)];
+      const vrRays = [];
+
+      function getVRPanelHit(controller) {
+        if (!state.vrActive || !vrUI.visible) return null;
+        vrTempMatrix.identity().extractRotation(controller.matrixWorld);
+        vrRaycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+        vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(vrTempMatrix);
+        const hits = vrRaycaster.intersectObject(vrPanelMesh);
+        if (hits.length === 0 || !hits[0].uv) return null;
+        const hit = hits[0];
+        const px = hit.uv.x * VR_CANVAS_W;
+        const py = (1 - hit.uv.y) * VR_CANVAS_H;
+        return { hit, px, py };
+      }
+
+      function findWidgetAt(px, py) {
+        for (let i = vrUI.widgets.length - 1; i >= 0; i--) {
+          const w = vrUI.widgets[i];
+          if (px >= w.x && px <= w.x + w.w && py >= w.y && py <= w.y + w.h) return w;
+        }
+        return null;
+      }
+
+      function applySliderHit(widget, px) {
+        const ratio = Math.max(0, Math.min(1, (px - widget.x) / widget.w));
+        const val = widget.min + ratio * (widget.max - widget.min);
+        widget.onChange(val);
+      }
+
+      vrControllers.forEach((ctrl, idx) => {
+        const rayGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0, 0, -3.5)
+        ]);
+        const rayMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
+        const rayLine = new THREE.Line(rayGeo, rayMat);
+        rayLine.visible = false;
+        ctrl.add(rayLine);
+        vrRays.push(rayLine);
+
+        ctrl.addEventListener('selectstart', () => {
+          if (!state.vrActive) return;
+          if (!vrUI.visible) return;
+          const res = getVRPanelHit(ctrl);
+          if (!res) return;
+          const w = findWidgetAt(res.px, res.py);
+          if (!w) return;
+          if (w.type === 'button') {
+            w.onClick();
+            markVRPanelDirty();
+          } else if (w.type === 'slider') {
+            vrUI.activeSlider = { ctrlIndex: idx, widget: w };
+            applySliderHit(w, res.px);
+            playTone(580, 0.04);
+            markVRPanelDirty();
+          }
+        });
+
+        ctrl.addEventListener('selectend', () => {
+          if (vrUI.activeSlider && vrUI.activeSlider.ctrlIndex === idx) {
+            vrUI.activeSlider = null;
+            markVRPanelDirty();
+          }
+        });
+
+        // Side grip button toggles VR panel visibility anytime!
+        ctrl.addEventListener('squeezestart', () => {
+          if (!state.vrActive) return;
+          vrUI.visible = !vrUI.visible;
+          vrPanelGroup.visible = vrUI.visible;
+          if (vrUI.visible) markVRPanelDirty();
+          playTone(vrUI.visible ? 620 : 380, 0.07);
+        });
+
+        cameraRig.add(ctrl);
       });
-      ctrl1.addEventListener('selectstart', () => {
-        state.playRotation = !state.playRotation;
-      });
-      cameraRig.add(ctrl0, ctrl1);
 
       btnVr.addEventListener('click', async () => {
         if (!('xr' in navigator) || !navigator.xr) {
@@ -2124,10 +2555,18 @@
           });
           renderer.xr.setSession(xrSession);
           state.vrActive = true;
+          vrUI.visible = true;
+          vrPanelGroup.visible = true;
+          vrRays.forEach(r => { r.visible = true; });
+          markVRPanelDirty();
           vrLabel.textContent = 'VR終了';
           xrSession.addEventListener('end', () => {
             xrSession = null;
             state.vrActive = false;
+            vrPanelGroup.visible = false;
+            vrCursorDot.visible = false;
+            vrUI.activeSlider = null;
+            vrRays.forEach(r => { r.visible = false; });
             vrLabel.textContent = 'VRに入る';
           });
         } catch (err) {
@@ -2176,7 +2615,7 @@
         }
         if (changed) updateSimulation();
 
-        // Update Camera Position
+        // Update Camera Position & VR Laser Pointer Raycasting
         if (!state.vrActive) {
           let target = new THREE.Vector3(0, 0, 0);
           if (state.view === 'earth-close') {
@@ -2194,11 +2633,54 @@
         } else {
           // VR standing positions
           if (state.view === 'space') {
-            cameraRig.position.set(0, 16, 42);
+            cameraRig.position.set(0, 12, 40);
           } else if (state.view === 'earth-close') {
-            cameraRig.position.set(earthSystem.position.x, 3, earthSystem.position.z + 13);
+            cameraRig.position.set(earthSystem.position.x, 2.5, earthSystem.position.z + 12);
           } else {
-            cameraRig.position.set(0, 0, 4.5);
+            cameraRig.position.set(0, 0, 4.2);
+          }
+
+          // Raycast VR controllers against 3D VR panel
+          vrPanelGroup.visible = vrUI.visible;
+          let foundHover = null;
+          let cursorShown = false;
+          if (vrUI.visible) {
+            vrControllers.forEach((ctrl, idx) => {
+              const res = getVRPanelHit(ctrl);
+              const posAttr = vrRays[idx].geometry.attributes.position;
+              if (res) {
+                posAttr.setXYZ(1, 0, 0, -res.hit.distance);
+                posAttr.needsUpdate = true;
+                vrRays[idx].material.color.setHex(0x7dd3fc);
+                // Show cursor dot on panel
+                const localPt = vrPanelGroup.worldToLocal(res.hit.point.clone());
+                vrCursorDot.position.set(localPt.x, localPt.y, 0.006);
+                vrCursorDot.visible = true;
+                cursorShown = true;
+
+                // Handle slider drag scrubbing
+                if (vrUI.activeSlider && vrUI.activeSlider.ctrlIndex === idx) {
+                  applySliderHit(vrUI.activeSlider.widget, res.px);
+                  foundHover = vrUI.activeSlider.widget.id;
+                } else {
+                  const w = findWidgetAt(res.px, res.py);
+                  if (w) foundHover = w.id;
+                }
+              } else {
+                posAttr.setXYZ(1, 0, 0, -3.5);
+                posAttr.needsUpdate = true;
+                vrRays[idx].material.color.setHex(0x38bdf8);
+              }
+            });
+          }
+          if (!cursorShown) vrCursorDot.visible = false;
+          if (foundHover !== vrUI.hoverId) {
+            vrUI.hoverId = foundHover;
+            vrUI.dirty = true;
+          }
+          if (vrUI.dirty && now - vrUI.lastDraw > 45) {
+            drawVRPanel();
+            vrUI.lastDraw = now;
           }
         }
 
