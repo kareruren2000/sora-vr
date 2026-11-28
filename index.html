@@ -261,6 +261,7 @@
     <div class="grid grid-cols-2 gap-1.5">
       <button id="toggle-constellations" class="btn-chip active rounded-xl py-1.5 text-[11px] font-bold">✨ <ruby>星座<rt>せいざ</rt></ruby>ライン</button>
       <button id="toggle-shadow-trail" class="btn-chip active rounded-xl py-1.5 text-[11px] font-bold">📏 1<ruby>日<rt>にち</rt></ruby>の<ruby>影<rt>かげ</rt></ruby>の<ruby>軌跡<rt>きせき</rt></ruby></button>
+      <button id="toggle-mini-space" class="btn-chip active rounded-xl py-1.5 text-[11px] font-bold col-span-2">🌌 <ruby>地上視点<rt>ちじょうしてん</rt></ruby>に<ruby>宇宙<rt>うちゅう</rt></ruby>ミニ<ruby>表示<rt>ひょうじ</rt></ruby></button>
     </div>
   </aside>
 
@@ -279,6 +280,14 @@
       </div>
     </div>
   </footer>
+
+  <!-- Translucent Mini-Space View Frame (Shown in Ground View) -->
+  <div id="mini-space-frame" class="hidden fixed right-2.5 bottom-24 z-10 w-56 h-44 sm:w-64 sm:h-52 rounded-2xl border border-sky-400/50 pointer-events-none overflow-hidden" style="background: rgba(5, 12, 32, 0.24); box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+    <div class="px-2.5 py-1 flex items-center justify-between bg-slate-950/55 border-b border-sky-400/25">
+      <span class="text-[11px] font-extrabold text-sky-200">🚀 <ruby>宇宙<rt>うちゅう</rt></ruby>から<ruby>見<rt>み</rt></ruby>た<ruby>今<rt>いま</rt></ruby>の<ruby>地球<rt>ちきゅう</rt></ruby></span>
+      <span class="text-[10px] font-bold text-pink-300">👧 なゆ</span>
+    </div>
+  </div>
 
   <!-- Toast for VR Info -->
   <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 glass-panel rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold text-sky-100 opacity-0 pointer-events-none transition-opacity duration-300 text-center max-w-md"></div>
@@ -302,6 +311,7 @@
         playEclipse: false,
         showConstellations: true,
         showShadowTrail: true,
+        showMiniSpace: true,
         soundEnabled: true,
         panelOpen: true,
         vrActive: false
@@ -826,6 +836,112 @@
         return sprite;
       }
 
+      // Cute Girl Icon Sprite ("なゆ") for Japan's location on Earth
+      function createGirlPinSprite(name = 'なゆ') {
+        const c = document.createElement('canvas');
+        c.width = 160; c.height = 200;
+        const ctx = c.getContext('2d');
+
+        // Name badge at top ("なゆ")
+        ctx.fillStyle = 'rgba(236, 72, 153, 0.94)';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(28, 6, 104, 42, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '800 28px "M PLUS Rounded 1c", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(name, 80, 28);
+
+        // Twin-tail dark brown hair (back)
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath(); ctx.ellipse(46, 84, 15, 22, 0.35, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(114, 84, 15, 22, -0.35, 0, Math.PI * 2); ctx.fill();
+        // Pink hair ribbons
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath(); ctx.arc(54, 68, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(106, 68, 7, 0, Math.PI * 2); ctx.fill();
+
+        // Head / face
+        ctx.fillStyle = '#fde68a';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(80, 86, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // Hair bangs
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath();
+        ctx.arc(80, 82, 27, Math.PI * 1.06, Math.PI * 1.94);
+        ctx.lineTo(100, 76); ctx.lineTo(90, 70); ctx.lineTo(80, 77); ctx.lineTo(70, 70); ctx.lineTo(60, 76);
+        ctx.closePath();
+        ctx.fill();
+
+        // Eyes & rosy cheeks & smile
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath(); ctx.arc(71, 88, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(89, 88, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.55)';
+        ctx.beginPath(); ctx.ellipse(64, 94, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(96, 94, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#9f1239';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(80, 94, 6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+
+        // Pink dress body
+        ctx.fillStyle = '#f43f5e';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(68, 112); ctx.lineTo(92, 112); ctx.lineTo(106, 158); ctx.lineTo(54, 158);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Arms waving
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(67, 120); ctx.lineTo(48, 108); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(93, 120); ctx.lineTo(112, 108); ctx.stroke();
+
+        // Legs
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(72, 158); ctx.lineTo(72, 178); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(88, 158); ctx.lineTo(88, 178); ctx.stroke();
+
+        // Pointer pin triangle at very bottom
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath(); ctx.moveTo(72, 182); ctx.lineTo(88, 182); ctx.lineTo(80, 198); ctx.closePath(); ctx.fill();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // Build a 3D surface-normal upright standee so "なゆ" stands perpendicular to Earth's surface!
+      function createGirlStandee(name = 'なゆ', width = 1.45, height = 1.82, opacityVal = 1.0) {
+        const tex = createGirlPinSprite(name);
+        const group = new THREE.Group();
+        const geo = new THREE.PlaneGeometry(width, height);
+        geo.translate(0, height / 2, 0); // anchor at feet (y = 0)
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          opacity: opacityVal,
+          alphaTest: 0.08,
+          side: THREE.DoubleSide
+        });
+        const p1 = new THREE.Mesh(geo, mat);
+        const p2 = new THREE.Mesh(geo, mat);
+        p2.rotation.y = Math.PI / 2; // crossed plane so she's visible from every angle!
+        group.add(p1, p2);
+        return group;
+      }
+
       // ============================================================
       // 5. THREE.JS RENDERER, CAMERA & SCENES (SPACE + GROUND)
       // ============================================================
@@ -934,10 +1050,12 @@
       const earthSpinGroup = new THREE.Group();
       earthTiltGroup.add(earthSpinGroup);
 
+      const sharedEarthTex = createEarthTexture();
+      const sharedMoonTex = createMoonTexture();
       const earthMesh = new THREE.Mesh(
         new THREE.SphereGeometry(EARTH_RADIUS, 40, 40),
         new THREE.MeshStandardMaterial({
-          map: createEarthTexture(),
+          map: sharedEarthTex,
           roughness: 0.72,
           metalness: 0.05
         })
@@ -969,7 +1087,20 @@
         g.add(sp);
         return g;
       }
-      earthSpinGroup.add(makePin(35, 139, '#ef4444', '日本'));
+      // Place cute girl icon ("なゆ") standing on Japan (35°N, 139°E)!
+      const nayuGroup = new THREE.Group();
+      const japanPos = latLonToVec3(35, 139, EARTH_RADIUS);
+      const japanDot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+      );
+      japanDot.position.copy(japanPos.clone().multiplyScalar(1.02));
+      nayuGroup.add(japanDot);
+      const nayuStandee = createGirlStandee('なゆ', 1.48, 1.85, 1.0);
+      nayuStandee.position.copy(japanPos.clone().multiplyScalar(1.01));
+      nayuStandee.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), japanPos.clone().normalize());
+      nayuGroup.add(nayuStandee);
+      earthSpinGroup.add(nayuGroup);
       earthSpinGroup.add(makePin(-35, 140, '#0ea5e9', '豪州'));
 
       // Tilted Moon Orbit Group (tilts in normal mode so sunlight clears Earth; flattens to 0° in eclipse modes!)
@@ -1271,6 +1402,128 @@
       // Background faint stars in Ground Scene
       const groundBgStars = createStarfield(600, 56, 62);
       groundScene.add(groundBgStars);
+
+      // ------------------------------------------------------------
+      // 5C. TRANSLUCENT MINI-SPACE VIEW (Synchronized Relative Space View inside Ground View!)
+      // ------------------------------------------------------------
+      function createMiniSpaceModel(opacityVal = 0.80) {
+        const root = new THREE.Group();
+
+        // Translucent hologram base ring
+        const holoRingPts = [];
+        const mOrbitR = 2.6;
+        for (let i = 0; i <= 64; i++) {
+          const a = (i / 64) * Math.PI * 2;
+          holoRingPts.push(new THREE.Vector3(Math.sin(a) * mOrbitR, 0, Math.cos(a) * mOrbitR));
+        }
+        const mOrbitLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(holoRingPts),
+          new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: opacityVal * 0.7 })
+        );
+        root.add(mOrbitLine);
+
+        // Mini Sun
+        const mSun = new THREE.Mesh(
+          new THREE.SphereGeometry(0.62, 20, 20),
+          new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: opacityVal })
+        );
+        root.add(mSun);
+
+        // Mini Earth System
+        const mEarthSys = new THREE.Group();
+        root.add(mEarthSys);
+
+        const mEarthTilt = new THREE.Group();
+        mEarthSys.add(mEarthTilt);
+
+        const mAxis = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.025, 0.025, 1.65, 8),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: opacityVal })
+        );
+        mEarthTilt.add(mAxis);
+
+        const mEarthSpin = new THREE.Group();
+        mEarthTilt.add(mEarthSpin);
+
+        const mEarth = new THREE.Mesh(
+          new THREE.SphereGeometry(0.54, 24, 24),
+          new THREE.MeshStandardMaterial({
+            map: sharedEarthTex, roughness: 0.72, transparent: true, opacity: opacityVal
+          })
+        );
+        mEarthSpin.add(mEarth);
+
+        // Mini "なゆ" girl standee standing perpendicular to Japan!
+        const mJapanPos = latLonToVec3(35, 139, 0.54);
+        const mNayu = createGirlStandee('なゆ', 0.38, 0.48, Math.min(1, opacityVal + 0.14));
+        mNayu.position.copy(mJapanPos.clone().multiplyScalar(1.01));
+        mNayu.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), mJapanPos.clone().normalize());
+        mEarthSpin.add(mNayu);
+
+        // Mini Australia dot
+        const mAusPos = latLonToVec3(-35, 140, 0.56);
+        const mAusDot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.06, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: opacityVal })
+        );
+        mAusDot.position.copy(mAusPos);
+        mEarthSpin.add(mAusDot);
+
+        // Mini Moon Orbit + Moon
+        const mMoonOrbitGroup = new THREE.Group();
+        mMoonOrbitGroup.rotation.order = 'YXZ';
+        mEarthSys.add(mMoonOrbitGroup);
+
+        const mMoonR = 1.15;
+        const mMoonPts = [];
+        for (let i = 0; i <= 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          mMoonPts.push(new THREE.Vector3(Math.sin(a) * mMoonR, 0, Math.cos(a) * mMoonR));
+        }
+        mMoonOrbitGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(mMoonPts),
+          new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: opacityVal * 0.65 })
+        ));
+        const mMoonMat = new THREE.MeshStandardMaterial({
+          map: sharedMoonTex, roughness: 0.9, transparent: true, opacity: opacityVal
+        });
+        const mMoon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), mMoonMat);
+        mMoonOrbitGroup.add(mMoon);
+
+        // Mini Sun->Earth light direction arrow line
+        const mRayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+        const mRay = new THREE.Line(
+          mRayGeo,
+          new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: opacityVal * 0.55 })
+        );
+        root.add(mRay);
+
+        return { root, mEarthSys, mEarthTilt, mEarthSpin, mMoonOrbitGroup, mMoon, mMoonMat, mRay, mOrbitR, mMoonR };
+      }
+
+      // Dedicated transparent scene for Desktop PiP Mini-Space overlay
+      const miniSpaceScene = new THREE.Scene();
+      miniSpaceScene.add(new THREE.AmbientLight(0x475569, 0.55));
+      const miniSunLight = new THREE.PointLight(0xfffbeb, 2.5, 40, 0.4);
+      miniSpaceScene.add(miniSunLight);
+      const desktopMiniSpace = createMiniSpaceModel(0.82);
+      miniSpaceScene.add(desktopMiniSpace.root);
+
+      const miniSpaceCamera = new THREE.PerspectiveCamera(38, 1.3, 0.1, 50);
+      miniSpaceCamera.position.set(0, 4.4, 6.2);
+      miniSpaceCamera.lookAt(0, 0, 0);
+
+      // Dedicated 3D translucent hologram attached to cameraRig for VR Ground View!
+      const vrMiniSpaceHolo = createMiniSpaceModel(0.76);
+      vrMiniSpaceHolo.root.scale.setScalar(0.17);
+      vrMiniSpaceHolo.root.position.set(0.88, 1.32, -1.45);
+      vrMiniSpaceHolo.root.rotation.set(0.32, -0.35, 0);
+      vrMiniSpaceHolo.root.visible = false;
+      const vrHoloLabel = createTextSprite('🚀 宇宙から見た今の地球', '#7dd3fc', 26, 'rgba(2,6,23,0.65)');
+      vrHoloLabel.position.set(0, 2.2, 0);
+      vrHoloLabel.scale.multiplyScalar(0.55);
+      vrMiniSpaceHolo.root.add(vrHoloLabel);
+      cameraRig.add(vrMiniSpaceHolo.root);
 
       // ============================================================
       // 6. ASTRONOMICAL MATH HELPERS
@@ -1624,6 +1877,35 @@
         }
 
         spaceConstellationGroup.visible = state.showConstellations;
+
+        // Sync both Translucent Mini-Space Views (Desktop PiP & VR Hologram)
+        const miniInstances = [desktopMiniSpace, vrMiniSpaceHolo];
+        miniInstances.forEach(ms => {
+          const mx = Math.sin(seasonRad) * ms.mOrbitR;
+          const mz = Math.cos(seasonRad) * ms.mOrbitR;
+          ms.mEarthSys.position.set(mx, 0, mz);
+          ms.mEarthTilt.rotation.set(0, 0, tiltRad);
+          ms.mEarthSpin.rotation.y = earthSpinGroup.rotation.y;
+          ms.mMoonOrbitGroup.rotation.y = baseToSun;
+          ms.mMoonOrbitGroup.rotation.x = state.mode === 'normal' ? (28 * Math.PI / 180) : 0;
+          ms.mMoon.position.set(
+            Math.sin(moonAngleFromSun) * ms.mMoonR,
+            0,
+            Math.cos(moonAngleFromSun) * ms.mMoonR
+          );
+          ms.mMoonMat.color.copy(moonMat.color);
+          const rAttr = ms.mRay.geometry.attributes.position;
+          rAttr.setXYZ(0, 0, 0, 0);
+          rAttr.setXYZ(1, mx, 0, mz);
+          rAttr.needsUpdate = true;
+        });
+
+        // Show/hide Desktop Mini-Space Frame (only in Ground View when enabled)
+        const miniFrameEl = document.getElementById('mini-space-frame');
+        if (miniFrameEl) {
+          const showDesktopMini = !state.vrActive && state.showMiniSpace && (state.view === 'japan' || state.view === 'aus');
+          miniFrameEl.classList.toggle('hidden', !showDesktopMini);
+        }
 
         // --- B. GROUND SCENE UPDATE ---
         const sunVec = horizontalVec(latRad, decRad, H_sun, 1);
@@ -2053,6 +2335,12 @@
         playTone(700, 0.05);
         updateSimulation();
       });
+      document.getElementById('toggle-mini-space').addEventListener('click', (e) => {
+        state.showMiniSpace = !state.showMiniSpace;
+        e.currentTarget.classList.toggle('active', state.showMiniSpace);
+        playTone(700, 0.05);
+        updateSimulation();
+      });
       document.getElementById('btn-reset-cam').addEventListener('click', () => {
         resetCameraForView(state.view);
         playTone(420, 0.06);
@@ -2095,7 +2383,7 @@
       // 12B. 3D VR INTERACTIVE CONTROL PANEL (Laser Pointer + Sliders)
       // ============================================================
       const VR_CANVAS_W = 1024;
-      const VR_CANVAS_H = 1280;
+      const VR_CANVAS_H = 1360;
       const vrCanvas = document.createElement('canvas');
       vrCanvas.width = VR_CANVAS_W;
       vrCanvas.height = VR_CANVAS_H;
@@ -2109,14 +2397,14 @@
       cameraRig.add(vrPanelGroup);
 
       const vrPanelMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.18, 1.475),
+        new THREE.PlaneGeometry(1.10, 1.46),
         new THREE.MeshBasicMaterial({ map: vrTexture, transparent: true, side: THREE.DoubleSide })
       );
       vrPanelGroup.add(vrPanelMesh);
 
       // Subtle glowing border frame behind the VR panel
       const vrPanelBorder = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.205, 1.50),
+        new THREE.PlaneGeometry(1.125, 1.485),
         new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 })
       );
       vrPanelBorder.position.z = -0.004;
@@ -2133,22 +2421,39 @@
 
       const vrUI = {
         visible: true,
-        posMode: 'front', // 'front' | 'left'
+        posMode: 'left',   // 'left' | 'right' | 'low' | 'custom'
+        panelYaw: -0.62,   // radians (- = left, + = right)
+        panelY: 0.96,      // meters height
+        panelDist: 1.85,   // meters distance
+        panelScale: 0.85,  // panel scale
         dirty: true,
         lastDraw: 0,
         hoverId: null,
         activeSlider: null, // { ctrlIndex, widget }
+        draggingPanelCtrl: -1,
         widgets: []
       };
 
-      function applyVRPanelPlacement() {
-        if (vrUI.posMode === 'left') {
-          vrPanelGroup.position.set(-1.05, 1.24, -1.42);
-          vrPanelGroup.rotation.set(-0.08, 0.56, 0);
-        } else {
-          vrPanelGroup.position.set(0.0, 0.96, -1.68);
-          vrPanelGroup.rotation.set(-0.22, 0, 0);
+      function setVRPanelPreset(preset) {
+        vrUI.posMode = preset;
+        if (preset === 'left') {
+          vrUI.panelYaw = -0.64; vrUI.panelY = 0.98; vrUI.panelDist = 1.85;
+        } else if (preset === 'right') {
+          vrUI.panelYaw = 0.64; vrUI.panelY = 0.98; vrUI.panelDist = 1.85;
+        } else if (preset === 'low') {
+          vrUI.panelYaw = 0.0; vrUI.panelY = 0.62; vrUI.panelDist = 1.65;
         }
+        applyVRPanelPlacement();
+      }
+
+      function applyVRPanelPlacement() {
+        const x = Math.sin(vrUI.panelYaw) * vrUI.panelDist;
+        const z = -Math.cos(vrUI.panelYaw) * vrUI.panelDist;
+        vrPanelGroup.position.set(x, vrUI.panelY, z);
+        const tiltX = Math.max(-0.55, Math.min(0.2, (vrUI.panelY - 1.35) * 0.45));
+        vrPanelGroup.rotation.order = 'YXZ';
+        vrPanelGroup.rotation.set(tiltX, -vrUI.panelYaw, 0);
+        vrPanelGroup.scale.setScalar(vrUI.panelScale);
       }
       applyVRPanelPlacement();
 
@@ -2241,12 +2546,22 @@
           ctx.stroke();
         }
 
-        // --- HEADER + TELEMETRY + MOON MINI VIEW ---
-        ctx.textAlign = 'left';
+        // --- TOP DRAG HANDLE BAR (Grab with trigger to freely move panel!) ---
+        const isDragging = vrUI.draggingPanelCtrl >= 0;
+        const dragHover = vrUI.hoverId === 'vr-drag-bar' || isDragging;
+        vrUI.widgets.push({ type: 'drag', id: 'vr-drag-bar', x: 32, y: 20, w: 670, h: 48 });
+        vrRoundRect(ctx, 32, 20, 670, 48, 14);
+        ctx.fillStyle = isDragging ? '#0284c7' : (dragHover ? 'rgba(56, 189, 248, 0.35)' : 'rgba(30, 41, 59, 0.92)');
+        ctx.fill();
+        ctx.strokeStyle = dragHover ? '#ffffff' : 'rgba(125, 211, 252, 0.5)';
+        ctx.lineWidth = dragHover ? 3 : 2;
+        ctx.stroke();
+        ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 32px "M PLUS Rounded 1c", sans-serif';
-        ctx.fillText('🌍 そらと宇宙(うちゅう)のVRラボ', 32, 54);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = '800 21px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText('✋ ここをトリガーでつかんで自由(じゆう)に移動(いどう)', 32 + 335, 44);
+        ctx.textAlign = 'left';
 
         // Telemetry pills
         const isAus = (state.view === 'aus');
@@ -2425,31 +2740,52 @@
         });
         y += 160;
 
-        // --- ROW 7: TOGGLES & VR PANEL CONTROLS ---
-        const bw = 230, bg = 12;
-        addButton('vr-tog-const', 32, y, bw, 56, '✨ 星座ライン', null, state.showConstellations ? 'blue' : null, () => {
+        // --- ROW 7: VISUAL TOGGLES & PANEL POSITION PRESETS ---
+        const bw = 182, bg = 12;
+        addButton('vr-tog-const', 32, y, bw, 54, '✨ 星座ライン', null, state.showConstellations ? 'blue' : null, () => {
           document.getElementById('toggle-constellations').click();
         });
-        addButton('vr-tog-trail', 32 + (bw + bg), y, bw, 56, '📏 影の軌跡', null, state.showShadowTrail ? 'blue' : null, () => {
+        addButton('vr-tog-trail', 32 + (bw + bg), y, bw, 54, '📏 影の軌跡', null, state.showShadowTrail ? 'blue' : null, () => {
           document.getElementById('toggle-shadow-trail').click();
         });
-        addButton('vr-move-panel', 32 + (bw + bg) * 2, y, bw, 56, vrUI.posMode === 'front' ? '◀ 左へ移動' : '▶ 前へ移動', null, null, () => {
-          vrUI.posMode = vrUI.posMode === 'front' ? 'left' : 'front';
-          applyVRPanelPlacement();
-          playTone(540, 0.06);
-          markVRPanelDirty();
+        addButton('vr-pos-left', 32 + (bw + bg) * 2, y, bw, 54, '◀ 左よせ', null, vrUI.posMode === 'left' ? 'blue' : null, () => {
+          setVRPanelPreset('left'); playTone(520, 0.06); markVRPanelDirty();
         });
-        addButton('vr-hide-panel', 32 + (bw + bg) * 3, y, bw, 56, '🙈 かくす', null, null, () => {
+        addButton('vr-pos-low', 32 + (bw + bg) * 3, y, bw, 54, '⬇ 手元(下)', null, vrUI.posMode === 'low' ? 'blue' : null, () => {
+          setVRPanelPreset('low'); playTone(520, 0.06); markVRPanelDirty();
+        });
+        addButton('vr-pos-right', 32 + (bw + bg) * 4, y, bw, 54, '右よせ ▶', null, vrUI.posMode === 'right' ? 'blue' : null, () => {
+          setVRPanelPreset('right'); playTone(520, 0.06); markVRPanelDirty();
+        });
+        y += 66;
+
+        // --- ROW 8: DISTANCE/SIZE ADJUSTMENT, HIDE & EXIT VR ---
+        const r8w = 230, r8g = 12;
+        addButton('vr-dist-far', 32, y, r8w, 56, '🔍 遠く・小さく', null, null, () => {
+          vrUI.panelDist = Math.min(2.8, vrUI.panelDist + 0.25);
+          vrUI.panelScale = Math.max(0.62, vrUI.panelScale - 0.06);
+          applyVRPanelPlacement(); playTone(460, 0.05); markVRPanelDirty();
+        });
+        addButton('vr-dist-near', 32 + (r8w + r8g), y, r8w, 56, '🔎 近く・大きく', null, null, () => {
+          vrUI.panelDist = Math.max(1.2, vrUI.panelDist - 0.25);
+          vrUI.panelScale = Math.min(1.15, vrUI.panelScale + 0.06);
+          applyVRPanelPlacement(); playTone(580, 0.05); markVRPanelDirty();
+        });
+        addButton('vr-hide-panel', 32 + (r8w + r8g) * 2, y, r8w, 56, '🙈 かくす', null, null, () => {
           vrUI.visible = false;
           vrPanelGroup.visible = false;
           playTone(360, 0.06);
+        });
+        addButton('vr-exit-btn', 32 + (r8w + r8g) * 3, y, r8w, 56, '🚪 VRをおわる', 'もどる', 'rose', () => {
+          playTone(340, 0.09);
+          if (xrSession) xrSession.end();
         });
 
         // Footer hint inside VR
         ctx.textAlign = 'center';
         ctx.fillStyle = '#94a3b8';
-        ctx.font = '700 18px "M PLUS Rounded 1c", sans-serif';
-        ctx.fillText('ヒント：トリガーでボタンを押す＆スライダー移動 ／ 側面グリップボタンでパネルの表示・非表示', W / 2, H - 28);
+        ctx.font = '700 17px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText('ヒント：上のバーをつかんで自由移動 ／ 側面グリップボタンでいつでもパネル表示・非表示', W / 2, H - 22);
 
         vrTexture.needsUpdate = true;
       }
@@ -2513,12 +2849,21 @@
             applySliderHit(w, res.px);
             playTone(580, 0.04);
             markVRPanelDirty();
+          } else if (w.type === 'drag') {
+            vrUI.draggingPanelCtrl = idx;
+            vrUI.posMode = 'custom';
+            playTone(620, 0.05);
+            markVRPanelDirty();
           }
         });
 
         ctrl.addEventListener('selectend', () => {
           if (vrUI.activeSlider && vrUI.activeSlider.ctrlIndex === idx) {
             vrUI.activeSlider = null;
+            markVRPanelDirty();
+          }
+          if (vrUI.draggingPanelCtrl === idx) {
+            vrUI.draggingPanelCtrl = -1;
             markVRPanelDirty();
           }
         });
@@ -2566,6 +2911,7 @@
             vrPanelGroup.visible = false;
             vrCursorDot.visible = false;
             vrUI.activeSlider = null;
+            vrUI.draggingPanelCtrl = -1;
             vrRays.forEach(r => { r.visible = false; });
             vrLabel.textContent = 'VRに入る';
           });
@@ -2645,6 +2991,19 @@
           let foundHover = null;
           let cursorShown = false;
           if (vrUI.visible) {
+            // Live grab-and-move when holding trigger on the top drag bar
+            if (vrUI.draggingPanelCtrl >= 0) {
+              const dragCtrl = vrControllers[vrUI.draggingPanelCtrl];
+              const localOrigin = cameraRig.worldToLocal(new THREE.Vector3().setFromMatrixPosition(dragCtrl.matrixWorld));
+              vrTempMatrix.identity().extractRotation(dragCtrl.matrixWorld);
+              const worldDir = new THREE.Vector3(0, 0, -1).applyMatrix4(vrTempMatrix);
+              const targetPt = localOrigin.clone().add(worldDir.multiplyScalar(vrUI.panelDist));
+              const targetYaw = Math.atan2(targetPt.x, -targetPt.z);
+              vrUI.panelYaw = Math.max(-1.45, Math.min(1.45, targetYaw));
+              vrUI.panelY = Math.max(0.45, Math.min(2.05, targetPt.y - 0.55 * vrUI.panelScale));
+              applyVRPanelPlacement();
+            }
+
             vrControllers.forEach((ctrl, idx) => {
               const res = getVRPanelHit(ctrl);
               const posAttr = vrRays[idx].geometry.attributes.position;
@@ -2684,8 +3043,44 @@
           }
         }
 
-        const activeScene = (state.view === 'japan' || state.view === 'aus') ? groundScene : spaceScene;
+        const isGround = (state.view === 'japan' || state.view === 'aus');
+        vrMiniSpaceHolo.root.visible = state.vrActive && isGround && state.showMiniSpace;
+
+        const activeScene = isGround ? groundScene : spaceScene;
         renderer.render(activeScene, camera);
+
+        // Render translucent 3D Mini-Space PiP overlay in Desktop Ground View
+        if (!state.vrActive && isGround && state.showMiniSpace) {
+          const frameEl = document.getElementById('mini-space-frame');
+          if (frameEl && !frameEl.classList.contains('hidden')) {
+            const rect = frameEl.getBoundingClientRect();
+            const fullW = container.clientWidth || window.innerWidth;
+            const fullH = container.clientHeight || window.innerHeight;
+            const headerH = 26;
+            const vx = Math.max(0, rect.left);
+            const vy = Math.max(0, fullH - rect.bottom);
+            const vw = Math.max(10, rect.width);
+            const vh = Math.max(10, rect.height - headerH);
+
+            // Aim miniSpaceCamera gently toward the Earth + Sun so relative day/night & tilt are crystal clear
+            miniSpaceCamera.aspect = vw / vh;
+            miniSpaceCamera.updateProjectionMatrix();
+            const exM = desktopMiniSpace.mEarthSys.position.x;
+            const ezM = desktopMiniSpace.mEarthSys.position.z;
+            miniSpaceCamera.position.set(exM * 0.45, 4.1, ezM * 0.45 + 5.8);
+            miniSpaceCamera.lookAt(exM * 0.35, 0, ezM * 0.35);
+
+            renderer.autoClear = false;
+            renderer.setScissorTest(true);
+            renderer.setScissor(vx, vy, vw, vh);
+            renderer.setViewport(vx, vy, vw, vh);
+            renderer.clearDepth();
+            renderer.render(miniSpaceScene, miniSpaceCamera);
+            renderer.setScissorTest(false);
+            renderer.setViewport(0, 0, fullW, fullH);
+            renderer.autoClear = true;
+          }
+        }
       });
 
       // Initial render
