@@ -1,0 +1,2218 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>そらと宇宙のVRラボ｜小学生の理科・天体シミュレーター</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #040714; color: #f8fafc;
+      font-family: 'M PLUS Rounded 1c', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    #canvas-container {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0;
+      touch-action: none;
+    }
+    .glass-panel {
+      background: rgba(10, 16, 36, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    .btn-chip {
+      transition: all 0.16s ease;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.75);
+      color: #e2e8f0;
+    }
+    .btn-chip:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: rgba(148, 163, 184, 0.5);
+    }
+    .btn-chip.active {
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      border-color: #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+    }
+    .btn-chip.active-amber {
+      background: linear-gradient(135deg, #d97706, #ea580c);
+      border-color: #fcd34d;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(251, 146, 60, 0.5);
+    }
+    .btn-chip.active-rose {
+      background: linear-gradient(135deg, #be123c, #e11d48);
+      border-color: #fda4af;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.5);
+    }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      height: 6px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.3);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #38bdf8; border: 2px solid #ffffff;
+      cursor: pointer; box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #38bdf8; border: 2px solid #ffffff;
+      cursor: pointer;
+    }
+    .scroll-thin::-webkit-scrollbar { width: 5px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+    .hud-fade { transition: transform 0.25s ease, opacity 0.25s ease; }
+    ruby { ruby-align: center; ruby-position: over; }
+    rt {
+      font-size: 0.62em; font-weight: 600; color: #bae6fd;
+      line-height: 1; letter-spacing: 0.02em; user-select: none;
+    }
+    .btn-chip rt { color: #e0f2fe; font-size: 0.6em; }
+    #guide-text rt { color: #93c5fd; font-size: 0.64em; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top Bar -->
+  <header class="fixed top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center text-base font-extrabold shadow-inner">
+        🌍
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-snug text-white">そらと<ruby>宇宙<rt>うちゅう</rt></ruby>のVRラボ</h1>
+        <p class="text-[11px] text-sky-300 leading-snug hidden sm:block"><ruby>季節<rt>きせつ</rt></ruby>・<ruby>地軸<rt>ちじく</rt></ruby>・<ruby>月<rt>つき</rt></ruby>の<ruby>満<rt>み</rt></ruby>ち<ruby>欠<rt>か</rt></ruby>け・<ruby>星座<rt>せいざ</rt></ruby>・<ruby>影<rt>かげ</rt></ruby>・<ruby>日食<rt>にっしょく</rt></ruby><ruby>月食<rt>げっしょく</rt></ruby></p>
+      </div>
+    </div>
+
+    <!-- Viewpoint Switcher -->
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto flex-wrap">
+      <button id="view-space" class="btn-chip active rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1">
+        <span>🚀</span><span><ruby>宇宙<rt>うちゅう</rt></ruby></span>
+      </button>
+      <button id="view-japan" class="btn-chip rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1">
+        <span>🇯🇵</span><span><ruby>日本<rt>にほん</rt></ruby>(<ruby>北<rt>きた</rt></ruby>)</span>
+      </button>
+      <button id="view-aus" class="btn-chip rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1">
+        <span>🇦🇺</span><span><ruby>豪州<rt>ごうしゅう</rt></ruby>(<ruby>南<rt>みなみ</rt></ruby>)</span>
+      </button>
+      <button id="view-earth-close" class="btn-chip rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1">
+        <span>🌕</span><span><ruby>月<rt>つき</rt></ruby>と<ruby>影<rt>かげ</rt></ruby></span>
+      </button>
+    </div>
+
+    <!-- Right Utilities -->
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button id="btn-vr" class="glass-panel hover:bg-indigo-600/80 rounded-xl px-3 py-2 text-xs font-extrabold text-sky-200 flex items-center gap-1.5 transition" title="Meta QuestブラウザでVR体験">
+        <span>🥽</span><span id="vr-label">VRモード</span>
+      </button>
+      <button id="btn-sound" class="glass-panel hover:bg-slate-700/80 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-200" title="効果音 ON/OFF">
+        🔊
+      </button>
+      <button id="btn-toggle-panel" class="glass-panel hover:bg-slate-700/80 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-200" title="操作パネルの開閉">
+        ⚙️
+      </button>
+    </div>
+  </header>
+
+  <!-- Right Floating Moon Phase & Shadow Telemetry Card -->
+  <aside class="fixed top-16 sm:top-20 right-2.5 z-10 flex flex-col gap-2 pointer-events-none w-48 sm:w-56">
+    <!-- Moon Phase Mini View -->
+    <div class="glass-panel rounded-2xl p-2.5 pointer-events-auto">
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-[11px] font-bold text-sky-300"><ruby>地球<rt>ちきゅう</rt></ruby>から<ruby>見<rt>み</rt></ruby>た<ruby>月<rt>つき</rt></ruby></span>
+        <span id="moon-age-label" class="text-[10px] font-semibold text-slate-300"><ruby>月齢<rt>げつれい</rt></ruby> 14.8</span>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <canvas id="moon-phase-canvas" width="64" height="64" class="w-14 h-14 rounded-full bg-slate-950 border border-slate-700 shrink-0"></canvas>
+        <div class="min-w-0">
+          <div id="moon-phase-name" class="text-sm font-extrabold text-amber-300 leading-snug"><ruby>満月<rt>まんげつ</rt></ruby></div>
+          <div id="moon-illum-text" class="text-[11px] text-slate-300 mt-0.5"><ruby>光<rt>ひか</rt></ruby>る<ruby>割合<rt>わりあい</rt></ruby> 100%</div>
+          <div id="eclipse-badge" class="hidden mt-1 inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white"><ruby>皆既日食<rt>かいきにっしょく</rt></ruby></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ground Shadow / Sun Telemetry -->
+    <div id="telemetry-card" class="glass-panel rounded-2xl p-2.5 pointer-events-auto text-xs space-y-1">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-bold text-amber-300" id="loc-header">📍 <ruby>日本<rt>にほん</rt></ruby> (<ruby>北緯<rt>ほくい</rt></ruby>35°)</span>
+        <span id="season-short-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-900/90 text-sky-200"><ruby>夏至<rt>げし</rt></ruby></span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+        <div class="bg-slate-900/70 rounded-lg px-2 py-1">
+          <div class="text-[10px] text-slate-400"><ruby>太陽<rt>たいよう</rt></ruby>の<ruby>高<rt>たか</rt></ruby>さ</div>
+          <div id="sun-alt-val" class="font-extrabold text-amber-200">78.4°</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-lg px-2 py-1">
+          <div class="text-[10px] text-slate-400"><ruby>影<rt>かげ</rt></ruby>の<ruby>長<rt>なが</rt></ruby>さ(<ruby>棒<rt>ぼう</rt></ruby>1m)</div>
+          <div id="shadow-len-val" class="font-extrabold text-sky-200">0.21m</div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between text-[11px] pt-0.5 text-slate-300">
+        <span><ruby>影<rt>かげ</rt></ruby>の<ruby>方角<rt>ほうがく</rt></ruby>: <strong id="shadow-dir-val" class="text-white"><ruby>北<rt>きた</rt></ruby></strong></span>
+        <span><ruby>昼<rt>ひる</rt></ruby>の<ruby>長<rt>なが</rt></ruby>さ: <strong id="daylen-val" class="text-amber-200">14.5<ruby>時間<rt>じかん</rt></ruby></strong></span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Left Control Panel -->
+  <aside id="control-panel" class="hud-fade fixed top-16 sm:top-20 left-2.5 bottom-24 z-20 w-72 sm:w-80 glass-panel rounded-2xl p-3 flex flex-col gap-2.5 overflow-y-auto scroll-thin">
+    <!-- Mode Tabs: Normal / Solar Eclipse / Lunar Eclipse -->
+    <div>
+      <div class="text-[11px] font-bold text-slate-300 mb-1.5 flex items-center justify-between">
+        <span>🔭 <ruby>観察<rt>かんさつ</rt></ruby>モード</span>
+        <button id="btn-reset-cam" class="text-[10px] text-sky-300 hover:underline">カメラ<ruby>戻<rt>もど</rt></ruby>す</button>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button id="mode-normal" class="btn-chip active rounded-xl py-1.5 text-xs font-bold"><ruby>通常<rt>つうじょう</rt></ruby></button>
+        <button id="mode-solar" class="btn-chip rounded-xl py-1.5 text-xs font-bold">🌑 <ruby>日食<rt>にっしょく</rt></ruby></button>
+        <button id="mode-lunar" class="btn-chip rounded-xl py-1.5 text-xs font-bold">🔴 <ruby>月食<rt>げっしょく</rt></ruby></button>
+      </div>
+    </div>
+
+    <!-- Eclipse Progress Slider (Visible only in Solar/Lunar Eclipse mode) -->
+    <div id="eclipse-controls" class="hidden bg-rose-950/40 border border-rose-500/40 rounded-xl p-2.5 space-y-2">
+      <div class="flex items-center justify-between">
+        <span id="eclipse-ctrl-title" class="text-xs font-extrabold text-rose-200"><ruby>日食<rt>にっしょく</rt></ruby>の<ruby>進<rt>すす</rt></ruby>みぐあい</span>
+        <button id="btn-eclipse-play" class="btn-chip rounded-lg px-2 py-0.5 text-[11px] font-bold">▶ <ruby>自動再生<rt>じどうさいせい</rt></ruby></button>
+      </div>
+      <input id="slider-eclipse" type="range" min="-100" max="100" value="0" class="w-full" />
+      <div class="flex justify-between text-[10px] text-rose-200/80">
+        <span><ruby>欠<rt>か</rt></ruby>けはじめ</span>
+        <span class="font-bold text-white"><ruby>食<rt>しょく</rt></ruby>の<ruby>最大<rt>さいだい</rt></ruby>(<ruby>皆既<rt>かいき</rt></ruby>)</span>
+        <span><ruby>元<rt>もと</rt></ruby>にもどる</span>
+      </div>
+    </div>
+
+    <!-- Time of Day (Rotation & Shadow) -->
+    <div class="bg-slate-900/55 rounded-xl p-2.5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-amber-200">☀️ <ruby>時刻<rt>じこく</rt></ruby>・<ruby>自転<rt>じてん</rt></ruby>（<ruby>影<rt>かげ</rt></ruby>の<ruby>動<rt>うご</rt></ruby>き）</span>
+        <span id="time-display" class="text-xs font-extrabold text-white bg-slate-800 px-2 py-0.5 rounded-md">12:00</span>
+      </div>
+      <input id="slider-time" type="range" min="0" max="24" step="0.05" value="12" class="w-full" />
+      <div class="flex items-center justify-between gap-1">
+        <button id="btn-play-rot" class="btn-chip rounded-lg px-2 py-1 text-[11px] font-bold flex-1">▶ <ruby>自転<rt>じてん</rt></ruby>を<ruby>再生<rt>さいせい</rt></ruby></button>
+        <button id="btn-time-morning" class="btn-chip rounded-lg px-2 py-1 text-[11px] font-bold"><ruby>朝<rt>あさ</rt></ruby>9<ruby>時<rt>じ</rt></ruby></button>
+        <button id="btn-time-noon" class="btn-chip rounded-lg px-2 py-1 text-[11px] font-bold"><ruby>正午<rt>しょうご</rt></ruby></button>
+        <button id="btn-time-night" class="btn-chip rounded-lg px-2 py-1 text-[11px] font-bold"><ruby>夜<rt>よる</rt></ruby>21<ruby>時<rt>じ</rt></ruby></button>
+      </div>
+    </div>
+
+    <!-- Season (Revolution) -->
+    <div class="bg-slate-900/55 rounded-xl p-2.5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-sky-200">🌸 <ruby>季節<rt>きせつ</rt></ruby>・<ruby>公転<rt>こうてん</rt></ruby>（1<ruby>年<rt>ねん</rt></ruby>の<ruby>動<rt>うご</rt></ruby>き）</span>
+        <span id="season-display" class="text-[11px] font-bold text-sky-300">6<ruby>月<rt>がつ</rt></ruby>（<ruby>夏至<rt>げし</rt></ruby>）</span>
+      </div>
+      <input id="slider-season" type="range" min="0" max="360" step="1" value="90" class="w-full" />
+      <div class="grid grid-cols-4 gap-1">
+        <button id="btn-spring" class="btn-chip rounded-lg py-1 text-[11px] font-bold"><ruby>春分<rt>しゅんぶん</rt></ruby></button>
+        <button id="btn-summer" class="btn-chip active rounded-lg py-1 text-[11px] font-bold"><ruby>夏至<rt>げし</rt></ruby></button>
+        <button id="btn-autumn" class="btn-chip rounded-lg py-1 text-[11px] font-bold"><ruby>秋分<rt>しゅうぶん</rt></ruby></button>
+        <button id="btn-winter" class="btn-chip rounded-lg py-1 text-[11px] font-bold"><ruby>冬至<rt>とうじ</rt></ruby></button>
+      </div>
+      <button id="btn-play-rev" class="btn-chip rounded-lg py-1 text-[11px] font-bold w-full">▶ <ruby>公転<rt>こうてん</rt></ruby>をゆっくり<ruby>再生<rt>さいせい</rt></ruby></button>
+    </div>
+
+    <!-- Axial Tilt Experiment -->
+    <div class="bg-slate-900/55 rounded-xl p-2.5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-emerald-300">🧭 <ruby>地軸<rt>ちじく</rt></ruby>の<ruby>傾<rt>かたむ</rt></ruby>き<ruby>実験<rt>じっけん</rt></ruby></span>
+        <span id="tilt-display" class="text-xs font-extrabold text-emerald-200">23.4°</span>
+      </div>
+      <input id="slider-tilt" type="range" min="0" max="45" step="0.1" value="23.4" class="w-full" />
+      <div class="grid grid-cols-3 gap-1">
+        <button id="btn-tilt-0" class="btn-chip rounded-lg py-1 text-[11px] font-bold">0° <ruby>傾<rt>かたむ</rt></ruby>きなし</button>
+        <button id="btn-tilt-23" class="btn-chip active rounded-lg py-1 text-[11px] font-bold">23.4° <ruby>地球<rt>ちきゅう</rt></ruby></button>
+        <button id="btn-tilt-45" class="btn-chip rounded-lg py-1 text-[11px] font-bold">45° <ruby>大傾<rt>だいかたむ</rt></ruby>き</button>
+      </div>
+    </div>
+
+    <!-- Moon Orbit Control -->
+    <div class="bg-slate-900/55 rounded-xl p-2.5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-amber-300">🌙 <ruby>月<rt>つき</rt></ruby>のいち（<ruby>満<rt>み</rt></ruby>ち<ruby>欠<rt>か</rt></ruby>け）</span>
+        <button id="btn-play-moon" class="btn-chip rounded-lg px-2 py-0.5 text-[10px] font-bold">▶ <ruby>月<rt>つき</rt></ruby>を<ruby>回<rt>まわ</rt></ruby>す</button>
+      </div>
+      <input id="slider-moon" type="range" min="0" max="360" step="1" value="180" class="w-full" />
+      <div class="grid grid-cols-4 gap-1">
+        <button id="btn-moon-new" class="btn-chip rounded-lg py-1 text-[10px] font-bold"><ruby>新月<rt>しんげつ</rt></ruby></button>
+        <button id="btn-moon-first" class="btn-chip rounded-lg py-1 text-[10px] font-bold"><ruby>上弦<rt>じょうげん</rt></ruby></button>
+        <button id="btn-moon-full" class="btn-chip active rounded-lg py-1 text-[10px] font-bold"><ruby>満月<rt>まんげつ</rt></ruby></button>
+        <button id="btn-moon-last" class="btn-chip rounded-lg py-1 text-[10px] font-bold"><ruby>下弦<rt>かげん</rt></ruby></button>
+      </div>
+    </div>
+
+    <!-- Visual Toggles -->
+    <div class="grid grid-cols-2 gap-1.5">
+      <button id="toggle-constellations" class="btn-chip active rounded-xl py-1.5 text-[11px] font-bold">✨ <ruby>星座<rt>せいざ</rt></ruby>ライン</button>
+      <button id="toggle-shadow-trail" class="btn-chip active rounded-xl py-1.5 text-[11px] font-bold">📏 1<ruby>日<rt>にち</rt></ruby>の<ruby>影<rt>かげ</rt></ruby>の<ruby>軌跡<rt>きせき</rt></ruby></button>
+    </div>
+  </aside>
+
+  <!-- Bottom Learning Guide Bar -->
+  <footer class="fixed bottom-2.5 left-2.5 right-2.5 z-20 pointer-events-none flex justify-center">
+    <div class="glass-panel rounded-2xl px-4 py-2.5 max-w-3xl w-full pointer-events-auto flex items-start sm:items-center gap-3">
+      <div class="text-xl sm:text-2xl shrink-0" id="guide-icon">💡</div>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="guide-title" class="text-xs sm:text-sm font-extrabold text-sky-300"><ruby>夏至<rt>げし</rt></ruby>と<ruby>地軸<rt>ちじく</rt></ruby>の<ruby>傾<rt>かたむ</rt></ruby>き</span>
+          <span class="text-[10px] text-slate-400 hidden sm:inline">ドラッグで<ruby>回転<rt>かいてん</rt></ruby>・スクロールで<ruby>拡大縮小<rt>かくだいしゅくしょう</rt></ruby></span>
+        </div>
+        <p id="guide-text" class="text-xs sm:text-[13px] text-slate-100 leading-relaxed mt-0.5">
+          <ruby>北半球<rt>きたはんきゅう</rt></ruby>が<ruby>太陽<rt>たいよう</rt></ruby>のほうに23.4°<ruby>傾<rt>かたむ</rt></ruby>いているよ！<ruby>日本<rt>にほん</rt></ruby>では<ruby>太陽<rt>たいよう</rt></ruby>が<ruby>高<rt>たか</rt></ruby>くのぼって<ruby>昼<rt>ひる</rt></ruby>が<ruby>長<rt>なが</rt></ruby>くなり、<ruby>正午<rt>しょうご</rt></ruby>の<ruby>影<rt>かげ</rt></ruby>はとても<ruby>短<rt>みじか</rt></ruby>くなるよ。
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast for VR Info -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 glass-panel rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold text-sky-100 opacity-0 pointer-events-none transition-opacity duration-300 text-center max-w-md"></div>
+
+  <script>
+    (function () {
+      // ============================================================
+      // 1. STATE & ASTRONOMICAL CONSTANTS
+      // ============================================================
+      const state = {
+        view: 'space',          // 'space' | 'japan' | 'aus' | 'earth-close'
+        mode: 'normal',         // 'normal' | 'solar' | 'lunar'
+        timeOfDay: 12.0,        // 0..24 hours (solar time at observer)
+        seasonDeg: 90,          // 0=Vernal(Mar), 90=Summer(Jun), 180=Autumn(Sep), 270=Winter(Dec)
+        axialTiltDeg: 23.4,     // 0..45 degrees
+        moonPhaseDeg: 180,      // 0=New, 90=FirstQ, 180=Full, 270=LastQ
+        eclipseProgress: 0,     // -100..100 (0 = totality/max eclipse)
+        playRotation: false,
+        playRevolution: false,
+        playMoon: false,
+        playEclipse: false,
+        showConstellations: true,
+        showShadowTrail: true,
+        soundEnabled: true,
+        panelOpen: true,
+        vrActive: false
+      };
+
+      const ORBIT_RADIUS = 28;
+      const EARTH_RADIUS = 3.2;
+      const MOON_ORBIT_RADIUS = 7.4;
+      const MOON_RADIUS = 0.88;
+      const SUN_RADIUS = 5.0;
+
+      // ============================================================
+      // 2. SOUND EFFECTS (Web Audio API)
+      // ============================================================
+      let audioCtx = null;
+      function playTone(freq, duration = 0.08, type = 'sine', gainVal = 0.07) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            audioCtx = new AudioContext();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => el.classList.add('opacity-0'), 3800);
+      }
+
+      // ============================================================
+      // 3. CONSTELLATION DATA (Real RA in hours, Dec in degrees)
+      // ============================================================
+      const CONSTELLATIONS = [
+        {
+          name: '北極星・こぐま座', season: '1年中(北)', color: '#7dd3fc',
+          stars: [
+            { ra: 2.53, dec: 89.26, mag: 2.0, label: '北極星' },
+            { ra: 17.54, dec: 86.59, mag: 4.3 },
+            { ra: 16.77, dec: 82.04, mag: 4.2 },
+            { ra: 15.73, dec: 77.79, mag: 4.3 },
+            { ra: 14.85, dec: 74.16, mag: 2.1 },
+            { ra: 15.35, dec: 71.83, mag: 3.0 }
+          ],
+          lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,3]]
+        },
+        {
+          name: '北斗七星(おおぐま座)', season: '春〜夏(北)', color: '#93c5fd',
+          stars: [
+            { ra: 11.06, dec: 61.75, mag: 1.8 },
+            { ra: 11.03, dec: 56.38, mag: 2.4 },
+            { ra: 11.90, dec: 53.69, mag: 2.4 },
+            { ra: 12.26, dec: 57.03, mag: 3.3 },
+            { ra: 12.90, dec: 55.96, mag: 1.8 },
+            { ra: 13.40, dec: 54.93, mag: 2.2 },
+            { ra: 13.79, dec: 49.31, mag: 1.9 }
+          ],
+          lines: [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]]
+        },
+        {
+          name: 'カシオペヤ座', season: '秋〜冬(北)', color: '#c4b5fd',
+          stars: [
+            { ra: 0.15, dec: 59.15, mag: 2.3 },
+            { ra: 0.68, dec: 56.54, mag: 2.2 },
+            { ra: 0.95, dec: 60.72, mag: 2.5 },
+            { ra: 1.43, dec: 60.24, mag: 2.7 },
+            { ra: 1.91, dec: 63.67, mag: 3.4 }
+          ],
+          lines: [[0,1],[1,2],[2,3],[3,4]]
+        },
+        {
+          name: 'しし座', season: '春', color: '#fde047',
+          stars: [
+            { ra: 10.14, dec: 11.97, mag: 1.4, label: 'レグルス' },
+            { ra: 10.12, dec: 16.76, mag: 3.5 },
+            { ra: 10.33, dec: 19.84, mag: 2.0 },
+            { ra: 10.28, dec: 23.42, mag: 3.4 },
+            { ra: 11.24, dec: 20.52, mag: 2.6 },
+            { ra: 11.82, dec: 14.57, mag: 2.1, label: 'デネボラ' }
+          ],
+          lines: [[0,1],[1,2],[2,3],[2,4],[4,5],[5,0]]
+        },
+        {
+          name: 'うしかい座', season: '春', color: '#fcd34d',
+          stars: [
+            { ra: 14.26, dec: 19.18, mag: 0.0, label: 'アークトゥルス' },
+            { ra: 14.75, dec: 27.07, mag: 2.4 },
+            { ra: 15.03, dec: 40.39, mag: 3.5 },
+            { ra: 14.53, dec: 38.31, mag: 3.0 },
+            { ra: 14.54, dec: 30.37, mag: 3.6 },
+            { ra: 13.91, dec: 18.40, mag: 2.7 }
+          ],
+          lines: [[0,1],[1,2],[2,3],[3,4],[4,0],[0,5]]
+        },
+        {
+          name: 'おとめ座', season: '春', color: '#f9a8d4',
+          stars: [
+            { ra: 13.42, dec: -11.16, mag: 1.0, label: 'スピカ' },
+            { ra: 12.69, dec: -1.45, mag: 2.7 },
+            { ra: 13.04, dec: 10.96, mag: 2.8 },
+            { ra: 12.33, dec: -0.67, mag: 3.9 },
+            { ra: 11.85, dec: 1.76, mag: 3.6 },
+            { ra: 13.58, dec: -0.60, mag: 3.4 }
+          ],
+          lines: [[0,1],[1,2],[1,3],[3,4],[0,5],[5,2]]
+        },
+        {
+          name: '春の大三角', season: '春', color: '#bef264',
+          stars: [
+            { ra: 11.82, dec: 14.57, mag: 2.1 },
+            { ra: 14.26, dec: 19.18, mag: 0.0 },
+            { ra: 13.42, dec: -11.16, mag: 1.0 }
+          ],
+          lines: [[0,1],[1,2],[2,0]]
+        },
+        {
+          name: '夏の大三角', season: '夏', color: '#67e8f9',
+          stars: [
+            { ra: 18.62, dec: 38.78, mag: 0.0, label: 'ベガ(おりひめ)' },
+            { ra: 19.85, dec: 8.87, mag: 0.8, label: 'アルタイル(ひこぼし)' },
+            { ra: 20.69, dec: 45.28, mag: 1.2, label: 'デネブ' }
+          ],
+          lines: [[0,1],[1,2],[2,0]]
+        },
+        {
+          name: 'はくちょう座', season: '夏', color: '#a5f3fc',
+          stars: [
+            { ra: 20.69, dec: 45.28, mag: 1.2 },
+            { ra: 20.37, dec: 40.26, mag: 2.2 },
+            { ra: 19.51, dec: 27.96, mag: 3.1, label: 'アルビレオ' },
+            { ra: 19.75, dec: 45.13, mag: 2.9 },
+            { ra: 20.77, dec: 33.97, mag: 2.5 }
+          ],
+          lines: [[0,1],[1,2],[3,1],[1,4]]
+        },
+        {
+          name: 'こと座', season: '夏', color: '#7dd3fc',
+          stars: [
+            { ra: 18.62, dec: 38.78, mag: 0.0 },
+            { ra: 18.74, dec: 37.60, mag: 4.3 },
+            { ra: 18.83, dec: 33.36, mag: 3.5 },
+            { ra: 18.98, dec: 32.69, mag: 3.2 },
+            { ra: 18.91, dec: 36.90, mag: 4.2 }
+          ],
+          lines: [[0,1],[1,2],[2,3],[3,4],[4,1]]
+        },
+        {
+          name: 'わし座', season: '夏', color: '#38bdf8',
+          stars: [
+            { ra: 19.85, dec: 8.87, mag: 0.8 },
+            { ra: 19.77, dec: 10.61, mag: 2.7 },
+            { ra: 19.92, dec: 6.41, mag: 3.7 },
+            { ra: 19.09, dec: 13.86, mag: 3.0 },
+            { ra: 19.42, dec: 3.11, mag: 3.4 },
+            { ra: 20.19, dec: -0.82, mag: 3.2 }
+          ],
+          lines: [[1,0],[0,2],[3,1],[4,0],[0,5]]
+        },
+        {
+          name: 'さそり座', season: '夏', color: '#fca5a5',
+          stars: [
+            { ra: 16.09, dec: -19.80, mag: 2.6 },
+            { ra: 16.00, dec: -22.62, mag: 2.3 },
+            { ra: 16.49, dec: -26.43, mag: 1.0, label: 'アンタレス' },
+            { ra: 16.84, dec: -34.29, mag: 2.3 },
+            { ra: 17.20, dec: -43.24, mag: 3.0 },
+            { ra: 17.62, dec: -42.99, mag: 1.9 },
+            { ra: 17.56, dec: -37.10, mag: 1.6 }
+          ],
+          lines: [[0,2],[1,2],[2,3],[3,4],[4,5],[5,6]]
+        },
+        {
+          name: 'いて座(南斗六星)', season: '夏', color: '#fda4af',
+          stars: [
+            { ra: 18.92, dec: -26.30, mag: 2.0 },
+            { ra: 18.76, dec: -27.00, mag: 3.2 },
+            { ra: 18.47, dec: -25.42, mag: 2.8 },
+            { ra: 18.23, dec: -21.06, mag: 3.8 },
+            { ra: 19.04, dec: -29.88, mag: 2.6 },
+            { ra: 18.35, dec: -29.83, mag: 2.7 }
+          ],
+          lines: [[3,2],[2,1],[1,0],[0,4],[4,5],[5,1]]
+        },
+        {
+          name: 'ペガスス座(秋の四辺形)', season: '秋', color: '#a5b4fc',
+          stars: [
+            { ra: 23.08, dec: 15.20, mag: 2.5 },
+            { ra: 23.06, dec: 28.08, mag: 2.4 },
+            { ra: 0.14, dec: 29.09, mag: 2.1 },
+            { ra: 0.22, dec: 15.18, mag: 2.8 }
+          ],
+          lines: [[0,1],[1,2],[2,3],[3,0]]
+        },
+        {
+          name: 'アンドロメダ座', season: '秋', color: '#d8b4fe',
+          stars: [
+            { ra: 0.14, dec: 29.09, mag: 2.1 },
+            { ra: 0.66, dec: 30.86, mag: 3.3 },
+            { ra: 1.16, dec: 35.62, mag: 2.1 },
+            { ra: 2.06, dec: 42.33, mag: 2.1 }
+          ],
+          lines: [[0,1],[1,2],[2,3]]
+        },
+        {
+          name: 'オリオン座', season: '冬', color: '#fdba74',
+          stars: [
+            { ra: 5.92, dec: 7.41, mag: 0.5, label: 'ベテルギウス' },
+            { ra: 5.42, dec: 6.35, mag: 1.6 },
+            { ra: 5.53, dec: -0.30, mag: 2.2 },
+            { ra: 5.60, dec: -1.20, mag: 1.7 },
+            { ra: 5.68, dec: -1.94, mag: 1.7 },
+            { ra: 5.24, dec: -8.20, mag: 0.1, label: 'リゲル' },
+            { ra: 5.80, dec: -9.67, mag: 2.1 }
+          ],
+          lines: [[0,1],[0,4],[1,2],[2,3],[3,4],[2,5],[4,6],[5,6]]
+        },
+        {
+          name: '冬の大三角', season: '冬', color: '#fef08a',
+          stars: [
+            { ra: 5.92, dec: 7.41, mag: 0.5 },
+            { ra: 6.75, dec: -16.72, mag: -1.4, label: 'シリウス' },
+            { ra: 7.65, dec: 5.22, mag: 0.4, label: 'プロキオン' }
+          ],
+          lines: [[0,1],[1,2],[2,0]]
+        },
+        {
+          name: 'おおいぬ座', season: '冬', color: '#fde68a',
+          stars: [
+            { ra: 6.75, dec: -16.72, mag: -1.4 },
+            { ra: 6.38, dec: -17.96, mag: 2.0 },
+            { ra: 7.14, dec: -26.39, mag: 1.8 },
+            { ra: 6.98, dec: -28.97, mag: 1.5 },
+            { ra: 7.40, dec: -29.30, mag: 2.4 }
+          ],
+          lines: [[1,0],[0,2],[2,3],[2,4]]
+        },
+        {
+          name: 'ふたご座', season: '冬', color: '#fed7aa',
+          stars: [
+            { ra: 7.58, dec: 31.89, mag: 1.6, label: 'カストル' },
+            { ra: 7.76, dec: 28.03, mag: 1.1, label: 'ポルックス' },
+            { ra: 6.38, dec: 22.51, mag: 2.9 },
+            { ra: 6.63, dec: 16.40, mag: 1.9 },
+            { ra: 7.07, dec: 20.57, mag: 3.8 }
+          ],
+          lines: [[0,1],[0,2],[1,4],[4,3]]
+        },
+        {
+          name: 'おうし座(すばる)', season: '冬', color: '#fbbf24',
+          stars: [
+            { ra: 4.60, dec: 16.51, mag: 0.9, label: 'アルデバラン' },
+            { ra: 4.33, dec: 15.63, mag: 3.6 },
+            { ra: 4.48, dec: 19.18, mag: 3.5 },
+            { ra: 5.44, dec: 28.61, mag: 1.6 },
+            { ra: 5.63, dec: 21.14, mag: 3.0 },
+            { ra: 3.79, dec: 24.11, mag: 2.9, label: 'すばる' }
+          ],
+          lines: [[3,2],[2,1],[1,0],[0,4],[2,5]]
+        },
+        {
+          name: 'みなみじゅうじ座', season: '南半球', color: '#34d399',
+          stars: [
+            { ra: 12.44, dec: -63.10, mag: 0.8 },
+            { ra: 12.52, dec: -57.11, mag: 1.6 },
+            { ra: 12.80, dec: -59.69, mag: 1.2 },
+            { ra: 12.25, dec: -58.75, mag: 2.8 }
+          ],
+          lines: [[0,1],[2,3]]
+        }
+      ];
+
+      // ============================================================
+      // 4. PROCEDURAL TEXTURE GENERATORS
+      // ============================================================
+      function createEarthTexture() {
+        const W = 2048, H = 1024;
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        const ctx = c.getContext('2d');
+
+        // Deep realistic ocean gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, '#0f2952');
+        grad.addColorStop(0.22, '#0b4a7d');
+        grad.addColorStop(0.5, '#0369a1');
+        grad.addColorStop(0.78, '#0b4a7d');
+        grad.addColorStop(1, '#0f2952');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle ocean depth patches
+        const toXY = (lon, lat) => [((lon + 180) / 360) * W, ((90 - lat) / 180) * H];
+        function drawLand(pts, fill, stroke = '#14532d', lineW = 1.6) {
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineW;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          pts.forEach(([lo, la], i) => {
+            const [x, y] = toXY(lo, la);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        function drawBiome(lon, lat, rx, ry, color) {
+          const [x, y] = toXY(lon, lat);
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // --- EURASIA (Detailed coastlines: Iberia, France, Scandinavia, Siberia, Kamchatka, China, SE Asia, India, Arabia) ---
+        drawLand([
+          [-9,37],[-9,43],[-2,43],[-4,48],[2,51],[8,54],[10,58],[5,61],[11,65],[18,69],[28,71],[42,68],
+          [58,70],[72,73],[95,76],[115,73],[138,72],[165,69],[178,66],[168,60],[162,53],[157,51],[156,57],
+          [142,59],[136,53],[140,47],[132,43],[129,35],[126,38],[122,40],[118,38],[122,31],[120,24],
+          [113,22],[108,21],[109,12],[104,10],[103,1],[100,6],[98,16],[92,22],[88,22],[80,8],[77,8],
+          [72,20],[67,25],[60,25],[56,26],[51,29],[59,22],[54,17],[44,13],[39,21],[34,29],[35,36],
+          [26,37],[23,40],[18,41],[14,45],[12,44],[16,38],[12,41],[8,44],[3,42],[-5,36]
+        ], '#2e8b57', '#14532d');
+
+        // UK & Ireland
+        drawLand([[-6,50],[1,51],[0,54],[-3,58],[-6,57],[-5,53]], '#34a853');
+        drawLand([[-10,52],[-6,52],[-6,55],[-9,55]], '#34a853');
+        // Sri Lanka & Taiwan & Philippines & Indonesia
+        drawLand([[80,6],[82,8],[80,10],[79,8]], '#22c55e');
+        drawLand([[120,22],[122,25],[121,25],[120,23]], '#4ade80');
+        drawLand([[120,18],[122,18],[123,13],[121,13]], '#22c55e');
+        drawLand([[123,10],[126,10],[126,6],[123,6]], '#22c55e');
+        drawLand([[95,5],[100,2],[105,-5],[104,-6],[99,-1]], '#16a34a'); // Sumatra
+        drawLand([[106,-6],[114,-8],[114,-9],[106,-7]], '#16a34a');     // Java
+        drawLand([[109,2],[117,5],[118,0],[115,-4],[110,-3]], '#15803d'); // Borneo
+        drawLand([[131,-2],[141,-3],[149,-9],[146,-10],[138,-8],[132,-4]], '#16a34a'); // New Guinea
+
+        // --- AFRICA ---
+        drawLand([
+          [-17,15],[-13,28],[-6,36],[10,37],[12,33],[25,32],[32,31],[39,20],[43,12],[51,11],
+          [45,2],[40,-5],[40,-15],[35,-24],[28,-33],[18,-35],[15,-26],[12,-16],[12,-5],[9,4],
+          [2,6],[-8,5],[-15,11]
+        ], '#65a30d', '#365314');
+        // Madagascar
+        drawLand([[44,-25],[47,-25],[50,-14],[48,-12],[45,-17]], '#4d7c0f');
+
+        // --- NORTH AMERICA ---
+        drawLand([
+          [-168,66],[-160,71],[-138,70],[-120,69],[-95,69],[-80,63],[-92,57],[-80,52],[-64,60],
+          [-55,52],[-60,46],[-70,42],[-76,35],[-81,25],[-83,29],[-90,29],[-97,26],[-96,19],
+          [-87,21],[-88,16],[-83,10],[-78,8],[-84,9],[-92,15],[-105,20],[-110,24],[-114,31],
+          [-117,33],[-124,41],[-125,49],[-135,57],[-148,61],[-162,55],[-166,61]
+        ], '#22c55e', '#14532d');
+        // Greenland & Cuba
+        drawLand([[-52,60],[-42,61],[-22,70],[-18,81],[-45,83],[-68,77],[-56,69]], '#e2e8f0', '#94a3b8');
+        drawLand([[-84,22],[-75,20],[-75,21],[-82,23]], '#4ade80');
+
+        // --- SOUTH AMERICA ---
+        drawLand([
+          [-78,9],[-71,12],[-62,10],[-50,1],[-35,-6],[-38,-15],[-41,-22],[-49,-28],[-54,-35],
+          [-62,-40],[-66,-50],[-68,-55],[-74,-53],[-73,-40],[-71,-20],[-81,-5],[-79,2]
+        ], '#22c55e', '#14532d');
+
+        // --- AUSTRALIA & NEW ZEALAND ---
+        drawLand([
+          [114,-22],[122,-17],[130,-12],[136,-12],[137,-15],[141,-17],[143,-11],[146,-18],
+          [153,-26],[151,-34],[147,-38],[140,-38],[135,-34],[129,-32],[122,-34],[115,-34],[113,-26]
+        ], '#d97706', '#78350f');
+        // Coastal green tint for Australia
+        drawBiome(149, -28, 22, 34, 'rgba(34, 197, 94, 0.55)');
+        drawBiome(130, -14, 24, 14, 'rgba(34, 197, 94, 0.45)');
+        // Tasmania & New Zealand
+        drawLand([[145,-41],[148,-41],[147,-43],[145,-43]], '#16a34a');
+        drawLand([[173,-35],[178,-38],[175,-41],[172,-39]], '#22c55e');
+        drawLand([[167,-46],[171,-44],[173,-41],[169,-42]], '#22c55e');
+
+        // --- BIOME DETAILS (Deserts: Sahara, Arabia, Gobi; Ice: Antarctica) ---
+        drawBiome(12, 23, 130, 48, 'rgba(234, 179, 8, 0.55)');   // Sahara
+        drawBiome(46, 23, 45, 30, 'rgba(234, 179, 8, 0.52)');    // Arabia
+        drawBiome(96, 42, 75, 24, 'rgba(217, 119, 6, 0.38)');    // Gobi/Tibetan plateau
+        drawBiome(-108, 36, 42, 26, 'rgba(217, 119, 6, 0.35)');  // US Southwest
+        drawBiome(-62, -4, 60, 45, 'rgba(21, 128, 61, 0.48)');   // Amazon rainforest
+
+        // --- JAPAN ARCHIPELAGO (Detailed & bright highlight so kids spot it instantly!) ---
+        drawLand([[140,42],[142,45],[145,44],[144,42]], '#facc15', '#854d0e', 2.0); // Hokkaido
+        drawLand([[131,34],[135,34],[139,35],[141,38],[141,41],[139,40],[137,37],[133,36]], '#fde047', '#854d0e', 2.0); // Honshu
+        drawLand([[132,33],[134,34],[134,33],[132,32]], '#facc15', '#854d0e', 1.5); // Shikoku
+        drawLand([[130,31],[132,33],[131,34],[129,33]], '#facc15', '#854d0e', 1.5); // Kyushu
+
+        // --- ANTARCTICA & ARCTIC ICE ---
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(0, 0, W, 38);
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W; x += 64) {
+          const y = H - 56 - Math.sin(x * 0.012) * 18 - Math.cos(x * 0.025) * 10;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle atmospheric cloud wisps
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        const clouds = [
+          [-140, 20, 120, 22], [-40, 45, 110, 18], [60, 10, 130, 20],
+          [150, -30, 115, 22], [-100, -40, 140, 24], [20, -50, 125, 18], [110, 48, 95, 16]
+        ];
+        clouds.forEach(([lo, la, rx, ry]) => {
+          const [x, y] = toXY(lo, la);
+          ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0.15, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Latitude/Longitude Grid
+        ctx.strokeStyle = 'rgba(255,255,255,0.13)';
+        ctx.lineWidth = 1.5;
+        for (let lon = -180; lon <= 180; lon += 30) {
+          const [x] = toXY(lon, 0);
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let lat = -60; lat <= 60; lat += 30) {
+          const [, y] = toXY(0, lat);
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+        // Equator line (bright orange)
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createMoonTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(0, 0, 512, 256);
+        // Maria (dark patches)
+        const maria = [
+          [140, 100, 46], [200, 120, 38], [260, 95, 42],
+          [320, 130, 35], [180, 155, 28], [380, 105, 32]
+        ];
+        maria.forEach(([x, y, r]) => {
+          const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+          g.addColorStop(0, 'rgba(71,85,105,0.65)');
+          g.addColorStop(1, 'rgba(71,85,105,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        });
+        // Craters
+        for (let i = 0; i < 65; i++) {
+          const x = (i * 73) % 512;
+          const y = 20 + ((i * 41) % 216);
+          const r = 3 + (i % 9);
+          ctx.strokeStyle = 'rgba(248,250,252,0.5)';
+          ctx.fillStyle = 'rgba(100,116,139,0.32)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createGlowTexture(innerColor, outerColor) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 128);
+        g.addColorStop(0, innerColor);
+        g.addColorStop(0.35, outerColor);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createTextSprite(text, color = '#ffffff', fontSize = 36, bg = null) {
+        const c = document.createElement('canvas');
+        const ctx = c.getContext('2d');
+        ctx.font = `800 ${fontSize}px "M PLUS Rounded 1c", sans-serif`;
+        const w = Math.ceil(ctx.measureText(text).width) + 28;
+        const h = fontSize + 22;
+        c.width = w; c.height = h;
+        ctx.font = `800 ${fontSize}px "M PLUS Rounded 1c", sans-serif`;
+        if (bg) {
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.roundRect(2, 2, w - 4, h - 4, 12);
+          ctx.fill();
+        }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+        ctx.lineWidth = 5;
+        ctx.strokeText(text, w / 2, h / 2);
+        ctx.fillStyle = color;
+        ctx.fillText(text, w / 2, h / 2);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(w / 32, h / 32, 1);
+        return sprite;
+      }
+
+      // ============================================================
+      // 5. THREE.JS RENDERER, CAMERA & SCENES (SPACE + GROUND)
+      // ============================================================
+      const container = document.getElementById('canvas-container');
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.xr.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      const camera = new THREE.PerspectiveCamera(
+        52,
+        (container.clientWidth || window.innerWidth) / (container.clientHeight || window.innerHeight),
+        0.1,
+        1200
+      );
+      const cameraRig = new THREE.Group();
+      cameraRig.add(camera);
+
+      // Two synchronized 3D scenes: Space Scene & Ground Observatory Scene
+      const spaceScene = new THREE.Scene();
+      spaceScene.background = new THREE.Color(0x030614);
+      spaceScene.add(cameraRig);
+
+      const groundScene = new THREE.Scene();
+      groundScene.background = new THREE.Color(0x07122a);
+
+      // ------------------------------------------------------------
+      // 5A. BUILD SPACE SCENE
+      // ------------------------------------------------------------
+      const spaceAmbient = new THREE.AmbientLight(0x334155, 0.45);
+      spaceScene.add(spaceAmbient);
+
+      const sunLight = new THREE.PointLight(0xfffbeb, 2.4, 300, 0.35);
+      sunLight.position.set(0, 0, 0);
+      spaceScene.add(sunLight);
+
+      // Sun
+      const sunMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(SUN_RADIUS, 36, 36),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      spaceScene.add(sunMesh);
+
+      const sunGlow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: createGlowTexture('rgba(255,248,200,1)', 'rgba(251,146,60,0.45)'),
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthWrite: false
+        })
+      );
+      sunGlow.scale.set(22, 22, 1);
+      spaceScene.add(sunGlow);
+
+      // Earth Orbit Ring
+      const orbitPts = [];
+      for (let i = 0; i <= 128; i++) {
+        const a = (i / 128) * Math.PI * 2;
+        orbitPts.push(new THREE.Vector3(Math.sin(a) * ORBIT_RADIUS, 0, Math.cos(a) * ORBIT_RADIUS));
+      }
+      const earthOrbitLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(orbitPts),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4 })
+      );
+      spaceScene.add(earthOrbitLine);
+
+      // Season Markers on Orbit
+      const seasonMarkers = [
+        { deg: 0, text: '🌸 春分 (3月)', color: '#f9a8d4' },
+        { deg: 90, text: '🌻 夏至 (6月)', color: '#fde047' },
+        { deg: 180, text: '🍁 秋分 (9月)', color: '#fdba74' },
+        { deg: 270, text: '❄️ 冬至 (12月)', color: '#7dd3fc' }
+      ];
+      seasonMarkers.forEach(m => {
+        const rad = m.deg * Math.PI / 180;
+        const sp = createTextSprite(m.text, m.color, 26, 'rgba(15,23,42,0.72)');
+        sp.position.set(Math.sin(rad) * (ORBIT_RADIUS + 4.8), 1.4, Math.cos(rad) * (ORBIT_RADIUS + 4.8));
+        sp.scale.multiplyScalar(0.85);
+        spaceScene.add(sp);
+      });
+
+      // Earth System Group (moves along orbit)
+      const earthSystem = new THREE.Group();
+      spaceScene.add(earthSystem);
+
+      // Earth Tilt Group (tilts along -X so North Pole leans toward Sun at Summer Solstice +X)
+      const earthTiltGroup = new THREE.Group();
+      earthSystem.add(earthTiltGroup);
+
+      // Earth Axis Rod
+      const axisRod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, EARTH_RADIUS * 3.1, 12),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      earthTiltGroup.add(axisRod);
+
+      const northLabel = createTextSprite('北極(N)', '#7dd3fc', 24);
+      northLabel.position.set(0, EARTH_RADIUS * 1.75, 0);
+      northLabel.scale.multiplyScalar(0.55);
+      earthTiltGroup.add(northLabel);
+
+      // Earth Spin Group (rotates around local Y)
+      const earthSpinGroup = new THREE.Group();
+      earthTiltGroup.add(earthSpinGroup);
+
+      const earthMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(EARTH_RADIUS, 40, 40),
+        new THREE.MeshStandardMaterial({
+          map: createEarthTexture(),
+          roughness: 0.72,
+          metalness: 0.05
+        })
+      );
+      earthSpinGroup.add(earthMesh);
+
+      // Pins on Earth: Japan (+35°, 139°E) & Australia (-35°, 140°E)
+      function latLonToVec3(latDeg, lonDeg, r) {
+        const phi = (90 - latDeg) * Math.PI / 180;
+        const theta = (lonDeg + 180) * Math.PI / 180;
+        return new THREE.Vector3(
+          -r * Math.sin(phi) * Math.cos(theta),
+          r * Math.cos(phi),
+          r * Math.sin(phi) * Math.sin(theta)
+        );
+      }
+      function makePin(lat, lon, color, labelText) {
+        const g = new THREE.Group();
+        const pos = latLonToVec3(lat, lon, EARTH_RADIUS);
+        const pin = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 12, 12),
+          new THREE.MeshBasicMaterial({ color })
+        );
+        pin.position.copy(pos.clone().multiplyScalar(1.03));
+        g.add(pin);
+        const sp = createTextSprite(labelText, '#ffffff', 22, color);
+        sp.position.copy(pos.clone().multiplyScalar(1.32));
+        sp.scale.multiplyScalar(0.42);
+        g.add(sp);
+        return g;
+      }
+      earthSpinGroup.add(makePin(35, 139, '#ef4444', '日本'));
+      earthSpinGroup.add(makePin(-35, 140, '#0ea5e9', '豪州'));
+
+      // Tilted Moon Orbit Group (tilts in normal mode so sunlight clears Earth; flattens to 0° in eclipse modes!)
+      const moonOrbitGroup = new THREE.Group();
+      moonOrbitGroup.rotation.order = 'YXZ';
+      earthSystem.add(moonOrbitGroup);
+
+      // Moon Orbit Ring around Earth
+      const moonOrbitPts = [];
+      for (let i = 0; i <= 64; i++) {
+        const a = (i / 64) * Math.PI * 2;
+        moonOrbitPts.push(new THREE.Vector3(Math.sin(a) * MOON_ORBIT_RADIUS, 0, Math.cos(a) * MOON_ORBIT_RADIUS));
+      }
+      const moonOrbitLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(moonOrbitPts),
+        new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.45 })
+      );
+      moonOrbitGroup.add(moonOrbitLine);
+
+      // Moon Mesh (inside moonOrbitGroup so it follows the tilted orbit ring)
+      const moonMat = new THREE.MeshStandardMaterial({
+        map: createMoonTexture(),
+        roughness: 0.88,
+        metalness: 0.0,
+        color: 0xffffff
+      });
+      const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS, 32, 32), moonMat);
+      moonOrbitGroup.add(moonMesh);
+
+      // Subtle sunlight ray from Sun to Moon in Normal Mode so kids see light clearing Earth
+      const sunToMoonRayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const sunToMoonRay = new THREE.Line(
+        sunToMoonRayGeo,
+        new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.32 })
+      );
+      spaceScene.add(sunToMoonRay);
+
+      // Eclipse Shadow Cones (Umbra visuals for Solar & Lunar Eclipse)
+      const shadowConeGeo = new THREE.ConeGeometry(EARTH_RADIUS * 0.96, 15, 32, 1, true);
+      shadowConeGeo.translate(0, -7.5, 0);
+      shadowConeGeo.rotateX(Math.PI / 2); // points along -Z initially
+      const earthUmbraCone = new THREE.Mesh(
+        shadowConeGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0x1e1b4b, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false
+        })
+      );
+      earthUmbraCone.visible = false;
+      earthSystem.add(earthUmbraCone);
+
+      const moonConeGeo = new THREE.ConeGeometry(MOON_RADIUS * 0.95, 10, 24, 1, true);
+      moonConeGeo.translate(0, -5, 0);
+      moonConeGeo.rotateX(Math.PI / 2);
+      const moonUmbraCone = new THREE.Mesh(
+        moonConeGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0x020617, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false
+        })
+      );
+      moonUmbraCone.visible = false;
+      earthSystem.add(moonUmbraCone);
+
+      // Space Background Starfield + Space Constellation Sphere
+      function createStarfield(count, radiusMin, radiusMax) {
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          const u = Math.random();
+          const v = Math.random();
+          const theta = u * 2 * Math.PI;
+          const phi = Math.acos(2 * v - 1);
+          const r = radiusMin + Math.random() * (radiusMax - radiusMin);
+          pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          pos[i * 3 + 1] = r * Math.cos(phi);
+          pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        return new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.7, transparent: true, opacity: 0.75 }));
+      }
+      spaceScene.add(createStarfield(1400, 150, 240));
+
+      // Helper to convert (RA hours, Dec deg) -> Space Celestial Sphere Vector3
+      // Matches our coordinate convention:
+      // Vernal Equinox (RA=0h) is in -Z direction (Sun from Earth at Mar 21);
+      // Summer Solstice (RA=6h) is in -X direction (Sun from Earth at Jun 21);
+      // North Celestial Pole (Dec=+90°) is +Y (tilted slightly by earth axis in space, or aligned with ecliptic for clarity).
+      function raDecToSpaceVec(raHours, decDeg, R) {
+        const ra = (raHours / 24) * Math.PI * 2;
+        const dec = decDeg * Math.PI / 180;
+        const x = -R * Math.cos(dec) * Math.sin(ra);
+        const y =  R * Math.sin(dec);
+        const z = -R * Math.cos(dec) * Math.cos(ra);
+        return new THREE.Vector3(x, y, z);
+      }
+
+      const spaceConstellationGroup = new THREE.Group();
+      spaceScene.add(spaceConstellationGroup);
+      CONSTELLATIONS.forEach(c => {
+        const pts = c.stars.map(s => raDecToSpaceVec(s.ra, s.dec, 140));
+        // Stars
+        pts.forEach((p, idx) => {
+          const s = c.stars[idx];
+          const sz = Math.max(0.7, 1.8 - s.mag * 0.28);
+          const m = new THREE.Mesh(
+            new THREE.SphereGeometry(sz, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+          );
+          m.position.copy(p);
+          spaceConstellationGroup.add(m);
+        });
+        // Lines
+        const linePts = [];
+        c.lines.forEach(([a, b]) => { linePts.push(pts[a], pts[b]); });
+        const line = new THREE.LineSegments(
+          new THREE.BufferGeometry().setFromPoints(linePts),
+          new THREE.LineBasicMaterial({ color: c.color, transparent: true, opacity: 0.55 })
+        );
+        spaceConstellationGroup.add(line);
+        // Label at centroid
+        const center = new THREE.Vector3();
+        pts.forEach(p => center.add(p));
+        center.divideScalar(pts.length);
+        const sp = createTextSprite(`${c.name} [${c.season}]`, c.color, 30, 'rgba(2,6,23,0.65)');
+        sp.position.copy(center.clone().multiplyScalar(0.95));
+        sp.scale.multiplyScalar(2.6);
+        spaceConstellationGroup.add(sp);
+      });
+
+      // ------------------------------------------------------------
+      // 5B. BUILD GROUND OBSERVATORY SCENE (Shadow, Sky Dome, Constellations)
+      // ------------------------------------------------------------
+      const groundAmbient = new THREE.AmbientLight(0x94a3b8, 0.55);
+      groundScene.add(groundAmbient);
+
+      const groundSunLight = new THREE.DirectionalLight(0xfffbeb, 1.8);
+      groundSunLight.castShadow = true;
+      groundSunLight.shadow.mapSize.width = 2048;
+      groundSunLight.shadow.mapSize.height = 2048;
+      groundSunLight.shadow.camera.near = 1;
+      groundSunLight.shadow.camera.far = 120;
+      const d = 14;
+      groundSunLight.shadow.camera.left = -d;
+      groundSunLight.shadow.camera.right = d;
+      groundSunLight.shadow.camera.top = d;
+      groundSunLight.shadow.camera.bottom = -d;
+      groundScene.add(groundSunLight);
+
+      // Ground Disk (Schoolyard Observatory)
+      const groundGeo = new THREE.CircleGeometry(36, 64);
+      groundGeo.rotateX(-Math.PI / 2);
+      const groundMesh = new THREE.Mesh(
+        groundGeo,
+        new THREE.MeshStandardMaterial({ color: 0x1e3a2f, roughness: 0.95, metalness: 0.0 })
+      );
+      groundMesh.receiveShadow = true;
+      groundScene.add(groundMesh);
+
+      // Observation Platform & Concentric Distance Rings (1m, 2m, 3m)
+      const deckMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(5.5, 5.8, 0.08, 64),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+      );
+      deckMesh.position.y = 0.04;
+      deckMesh.receiveShadow = true;
+      groundScene.add(deckMesh);
+
+      [1.5, 3.0, 4.5].forEach((r, idx) => {
+        const ringPts = [];
+        for (let i = 0; i <= 64; i++) {
+          const a = (i / 64) * Math.PI * 2;
+          ringPts.push(new THREE.Vector3(Math.cos(a) * r, 0.09, Math.sin(a) * r));
+        }
+        const ring = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(ringPts),
+          new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: idx === 0 ? 0.55 : 0.3 })
+        );
+        groundScene.add(ring);
+      });
+
+      // Compass Cross Lines (N-S, E-W)
+      const nsLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.095, -5.4), new THREE.Vector3(0, 0.095, 5.4)]),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })
+      );
+      const ewLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-5.4, 0.095, 0), new THREE.Vector3(5.4, 0.095, 0)]),
+        new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.5 })
+      );
+      groundScene.add(nsLine, ewLine);
+
+      // Compass Direction Labels: North=-Z, South=+Z, East=+X, West=-X
+      const compassLabels = [
+        { text: '北 (N)', pos: [0, 1.1, -7.2], color: '#38bdf8' },
+        { text: '南 (S)', pos: [0, 1.1, 7.2], color: '#fb923c' },
+        { text: '東 (E)', pos: [7.2, 1.1, 0], color: '#fde047' },
+        { text: '西 (W)', pos: [-7.2, 1.1, 0], color: '#c4b5fd' }
+      ];
+      compassLabels.forEach(c => {
+        const sp = createTextSprite(c.text, c.color, 34, 'rgba(15,23,42,0.82)');
+        sp.position.set(...c.pos);
+        sp.scale.multiplyScalar(0.55);
+        groundScene.add(sp);
+      });
+
+      // Shadow Observation Gnomon Pole (height = 1.5 units representing 1.0m)
+      const POLE_HEIGHT = 1.5;
+      const gnomonPole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.08, POLE_HEIGHT, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+      );
+      gnomonPole.position.set(0, POLE_HEIGHT / 2 + 0.08, 0);
+      gnomonPole.castShadow = true;
+      groundScene.add(gnomonPole);
+
+      const gnomonTip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xef4444 })
+      );
+      gnomonTip.position.set(0, POLE_HEIGHT + 0.08, 0);
+      gnomonTip.castShadow = true;
+      groundScene.add(gnomonTip);
+
+      // Explicit Highlighted Shadow Bar (crisp visual indicator on the deck)
+      const shadowBarGeo = new THREE.PlaneGeometry(0.16, 1);
+      shadowBarGeo.rotateX(-Math.PI / 2);
+      shadowBarGeo.translate(0, 0, -0.5);
+      const shadowBar = new THREE.Mesh(
+        shadowBarGeo,
+        new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.78 })
+      );
+      shadowBar.position.y = 0.10;
+      groundScene.add(shadowBar);
+
+      // Daily Shadow Trail Group (shows hourly shadow tips from 6:00 to 18:00)
+      const shadowTrailGroup = new THREE.Group();
+      groundScene.add(shadowTrailGroup);
+
+      // Ground Sky Sun & Corona & Moon (at radius 48)
+      const SKY_R = 48;
+      const groundSunMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(2.4, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      groundScene.add(groundSunMesh);
+
+      const groundSunCorona = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: createGlowTexture('rgba(255,255,255,0.95)', 'rgba(251,191,36,0.5)'),
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthWrite: false
+        })
+      );
+      groundSunCorona.scale.set(12, 12, 1);
+      groundScene.add(groundSunCorona);
+
+      // Ground Sky Moon (placed slightly closer than Sun so Solar Eclipse naturally covers Sun!)
+      const groundMoonMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(2.38, 24, 24),
+        new THREE.MeshStandardMaterial({ map: createMoonTexture(), roughness: 0.9 })
+      );
+      groundScene.add(groundMoonMesh);
+
+      // Sun Path Arc (shows today's Sun trajectory across the sky)
+      const sunPathLine = new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.55 })
+      );
+      groundScene.add(sunPathLine);
+
+      // Ground Sky Constellation Dome (dynamically positioned via exact spherical astronomy)
+      const groundConstellationGroup = new THREE.Group();
+      groundScene.add(groundConstellationGroup);
+
+      const groundConstellationEntries = CONSTELLATIONS.map(c => {
+        const starMeshes = c.stars.map(s => {
+          const sz = Math.max(0.32, 0.78 - s.mag * 0.12);
+          const m = new THREE.Mesh(
+            new THREE.SphereGeometry(sz, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+          );
+          groundConstellationGroup.add(m);
+          return { mesh: m, ra: s.ra, dec: s.dec };
+        });
+        const lineGeo = new THREE.BufferGeometry();
+        const linePos = new Float32Array(c.lines.length * 2 * 3);
+        lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+        const lineMesh = new THREE.LineSegments(
+          lineGeo,
+          new THREE.LineBasicMaterial({ color: c.color, transparent: true, opacity: 0.65 })
+        );
+        groundConstellationGroup.add(lineMesh);
+        const label = createTextSprite(c.name, c.color, 26, 'rgba(2,6,23,0.6)');
+        label.scale.multiplyScalar(1.3);
+        groundConstellationGroup.add(label);
+        return { data: c, starMeshes, lineGeo, lineMesh, label };
+      });
+
+      // Background faint stars in Ground Scene
+      const groundBgStars = createStarfield(600, 56, 62);
+      groundScene.add(groundBgStars);
+
+      // ============================================================
+      // 6. ASTRONOMICAL MATH HELPERS
+      // ============================================================
+      function getSolarDeclinationRad() {
+        const theta = state.seasonDeg * Math.PI / 180;
+        const eps = state.axialTiltDeg * Math.PI / 180;
+        return Math.asin(Math.sin(theta) * Math.sin(eps));
+      }
+
+      // Local Horizontal Coordinates in Ground Scene:
+      // East = +X, Up = +Y, South = +Z (North = -Z, West = -X)
+      function horizontalVec(latRad, decRad, hourAngleRad, R = 1) {
+        const x = -Math.cos(decRad) * Math.sin(hourAngleRad);
+        const y =  Math.sin(latRad) * Math.sin(decRad) + Math.cos(latRad) * Math.cos(decRad) * Math.cos(hourAngleRad);
+        const z =  Math.sin(latRad) * Math.cos(decRad) * Math.cos(hourAngleRad) - Math.cos(latRad) * Math.sin(decRad);
+        return new THREE.Vector3(x * R, y * R, z * R);
+      }
+
+      function computeDayLengthHours(latDeg, decRad) {
+        const latRad = latDeg * Math.PI / 180;
+        const cosH0 = -Math.tan(latRad) * Math.tan(decRad);
+        if (cosH0 <= -1) return 24.0;
+        if (cosH0 >= 1) return 0.0;
+        const H0 = Math.acos(cosH0);
+        return (2 * H0 * 12) / Math.PI;
+      }
+
+      function getCompassDirJP(x, z) {
+        // x: +East, -West; z: +South, -North
+        const ang = Math.atan2(x, -z) * 180 / Math.PI; // 0=N, 90=E, 180=S, -90=W
+        const norm = (ang + 360) % 360;
+        const dirs = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
+        return dirs[Math.round(norm / 45) % 8];
+      }
+
+      // ============================================================
+      // 7. CAMERA ORBIT CONTROLLER (Mouse + Touch)
+      // ============================================================
+      const camCtrl = {
+        yaw: 0.45,
+        pitch: 0.42,
+        distance: 54,
+        target: new THREE.Vector3(0, 0, 0),
+        isDragging: false,
+        lastX: 0,
+        lastY: 0,
+        pinchDist: 0
+      };
+
+      function resetCameraForView(view) {
+        if (view === 'space') {
+          camCtrl.yaw = 0.4;
+          camCtrl.pitch = 0.52;
+          camCtrl.distance = 56;
+        } else if (view === 'earth-close') {
+          camCtrl.yaw = 0.65;
+          camCtrl.pitch = 0.30;
+          camCtrl.distance = 17;
+        } else {
+          // Ground view: look slightly upward toward the Sun/South(Japan) or North(Australia)
+          camCtrl.yaw = view === 'aus' ? Math.PI : 0; // 0 looks toward +Z (South) from behind pole
+          camCtrl.pitch = 0.34;
+          camCtrl.distance = 12.5;
+        }
+      }
+      resetCameraForView('space');
+
+      const domEl = renderer.domElement;
+      domEl.addEventListener('pointerdown', (e) => {
+        camCtrl.isDragging = true;
+        camCtrl.lastX = e.clientX;
+        camCtrl.lastY = e.clientY;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!camCtrl.isDragging) return;
+        const dx = e.clientX - camCtrl.lastX;
+        const dy = e.clientY - camCtrl.lastY;
+        camCtrl.lastX = e.clientX;
+        camCtrl.lastY = e.clientY;
+        camCtrl.yaw -= dx * 0.0065;
+        camCtrl.pitch += dy * 0.0065;
+        const minPitch = (state.view === 'japan' || state.view === 'aus') ? -0.35 : -1.35;
+        camCtrl.pitch = Math.max(minPitch, Math.min(1.42, camCtrl.pitch));
+      });
+      window.addEventListener('pointerup', () => { camCtrl.isDragging = false; });
+
+      domEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 1.08 : 0.92;
+        const minD = (state.view === 'japan' || state.view === 'aus') ? 4.5 : 8;
+        const maxD = (state.view === 'japan' || state.view === 'aus') ? 24 : 115;
+        camCtrl.distance = Math.max(minD, Math.min(maxD, camCtrl.distance * factor));
+      }, { passive: false });
+
+      domEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          camCtrl.pinchDist = Math.hypot(dx, dy);
+        }
+      }, { passive: true });
+      domEl.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && camCtrl.pinchDist > 0) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const ratio = camCtrl.pinchDist / dist;
+          camCtrl.pinchDist = dist;
+          const minD = (state.view === 'japan' || state.view === 'aus') ? 4.5 : 8;
+          const maxD = (state.view === 'japan' || state.view === 'aus') ? 24 : 115;
+          camCtrl.distance = Math.max(minD, Math.min(maxD, camCtrl.distance * ratio));
+        }
+      }, { passive: true });
+
+      // ============================================================
+      // 8. MOON PHASE 2D CANVAS RENDERER
+      // ============================================================
+      const moonCanvas = document.getElementById('moon-phase-canvas');
+      const moonCtx = moonCanvas.getContext('2d');
+
+      function drawMoonPhaseHUD() {
+        const w = moonCanvas.width;
+        const h = moonCanvas.height;
+        const cx = w / 2, cy = h / 2, r = w * 0.41;
+        moonCtx.clearRect(0, 0, w, h);
+
+        // Background space
+        moonCtx.fillStyle = '#020617';
+        moonCtx.fillRect(0, 0, w, h);
+
+        if (state.mode === 'solar') {
+          // Draw Sun + Moon silhouette crossing it
+          const offset = (state.eclipseProgress / 100) * (r * 2.1);
+          const overlap = Math.max(0, 1 - Math.abs(state.eclipseProgress) / 40);
+          // Corona when close to totality
+          if (overlap > 0.4) {
+            const cg = moonCtx.createRadialGradient(cx, cy, r * 0.85, cx, cy, r * 1.4);
+            cg.addColorStop(0, `rgba(255,255,255,${overlap * 0.95})`);
+            cg.addColorStop(0.5, `rgba(125,211,252,${overlap * 0.45})`);
+            cg.addColorStop(1, 'rgba(0,0,0,0)');
+            moonCtx.fillStyle = cg;
+            moonCtx.beginPath(); moonCtx.arc(cx, cy, r * 1.4, 0, Math.PI * 2); moonCtx.fill();
+          }
+          // Sun disk
+          moonCtx.fillStyle = '#fde047';
+          moonCtx.beginPath(); moonCtx.arc(cx, cy, r * 0.92, 0, Math.PI * 2); moonCtx.fill();
+          // Moon dark disk
+          moonCtx.fillStyle = '#020617';
+          moonCtx.beginPath(); moonCtx.arc(cx + offset, cy, r * 0.93, 0, Math.PI * 2); moonCtx.fill();
+          return;
+        }
+
+        // Standard Moon Phase (or Lunar Eclipse)
+        let phaseDeg = ((state.moonPhaseDeg % 360) + 360) % 360;
+        if (state.mode === 'lunar') phaseDeg = 180;
+        const phaseRad = phaseDeg * Math.PI / 180;
+
+        // Dark base
+        moonCtx.fillStyle = '#1e293b';
+        moonCtx.beginPath(); moonCtx.arc(cx, cy, r, 0, Math.PI * 2); moonCtx.fill();
+
+        // Lit hemisphere (waxing = right side lit in Northern Hemisphere)
+        const cosP = Math.cos(phaseRad); // 1=New, 0=Quarter, -1=Full
+        const waxing = phaseDeg < 180;
+        moonCtx.save();
+        moonCtx.beginPath(); moonCtx.arc(cx, cy, r, 0, Math.PI * 2); moonCtx.clip();
+
+        // Fill lit half
+        moonCtx.fillStyle = '#fef3c7';
+        moonCtx.beginPath();
+        moonCtx.arc(cx, cy, r, waxing ? -Math.PI / 2 : Math.PI / 2, waxing ? Math.PI / 2 : -Math.PI / 2, false);
+        moonCtx.fill();
+
+        // Terminator ellipse
+        moonCtx.fillStyle = cosP > 0 ? '#1e293b' : '#fef3c7';
+        moonCtx.beginPath();
+        moonCtx.ellipse(cx, cy, Math.abs(cosP) * r, r, 0, 0, Math.PI * 2);
+        moonCtx.fill();
+
+        // Lunar eclipse Earth shadow sweeping across Full Moon
+        if (state.mode === 'lunar') {
+          const shadowOffset = (state.eclipseProgress / 100) * (r * 2.4);
+          const eclipseDepth = Math.max(0, 1 - Math.abs(state.eclipseProgress) / 55);
+          // Red copper glow when deep in umbra
+          if (eclipseDepth > 0.25) {
+            moonCtx.fillStyle = `rgba(185, 28, 28, ${eclipseDepth * 0.72})`;
+            moonCtx.beginPath(); moonCtx.arc(cx + shadowOffset, cy, r * 1.15, 0, Math.PI * 2); moonCtx.fill();
+          } else {
+            moonCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+            moonCtx.beginPath(); moonCtx.arc(cx + shadowOffset, cy, r * 1.15, 0, Math.PI * 2); moonCtx.fill();
+          }
+        }
+        moonCtx.restore();
+      }
+
+      function getMoonPhaseInfo(deg) {
+        const d = ((deg % 360) + 360) % 360;
+        const age = ((d / 360) * 29.53).toFixed(1);
+        const illum = Math.round(((1 - Math.cos(d * Math.PI / 180)) / 2) * 100);
+        let name = '新月';
+        if (d < 15 || d >= 345) name = '新月（しんげつ）';
+        else if (d < 75) name = '三日月（みかづき）';
+        else if (d < 105) name = '上弦の月（半月）';
+        else if (d < 165) name = '十三夜〜満ちる月';
+        else if (d < 195) name = '満月（まんげつ）';
+        else if (d < 255) name = '欠けゆく月';
+        else if (d < 285) name = '下弦の月（半月）';
+        else name = '明けの三日月';
+        return { age, illum, name };
+      }
+
+      // ============================================================
+      // 9. DAILY SHADOW TRAIL REBUILDER (Ground View)
+      // ============================================================
+      let lastTrailKey = '';
+      function rebuildShadowTrail(latDeg, decRad) {
+        const key = `${latDeg.toFixed(1)}_${decRad.toFixed(3)}`;
+        if (key === lastTrailKey) return;
+        lastTrailKey = key;
+
+        while (shadowTrailGroup.children.length > 0) {
+          const ch = shadowTrailGroup.children.pop();
+          if (ch.geometry) ch.geometry.dispose();
+          if (ch.material) ch.material.dispose();
+        }
+
+        const latRad = latDeg * Math.PI / 180;
+        const trailPts = [];
+        const sunArcPts = [];
+
+        for (let hr = 0; hr <= 24; hr += 0.25) {
+          const H = (hr - 12) * Math.PI / 12;
+          const sv = horizontalVec(latRad, decRad, H, 1);
+          if (sv.y > 0.05) {
+            sunArcPts.push(sv.clone().multiplyScalar(SKY_R));
+            // Shadow tip clamped inside platform radius 5.3
+            let tx = -POLE_HEIGHT * (sv.x / sv.y);
+            let tz = -POLE_HEIGHT * (sv.z / sv.y);
+            const len = Math.hypot(tx, tz);
+            if (len <= 5.2) {
+              trailPts.push(new THREE.Vector3(tx, 0.11, tz));
+              if (Math.abs(hr - Math.round(hr)) < 0.01 && Math.round(hr) % 2 === 0) {
+                const dot = new THREE.Mesh(
+                  new THREE.SphereGeometry(0.08, 8, 8),
+                  new THREE.MeshBasicMaterial({ color: hr === 12 ? 0xfacc15 : 0x38bdf8 })
+                );
+                dot.position.set(tx, 0.12, tz);
+                shadowTrailGroup.add(dot);
+              }
+            }
+          }
+        }
+
+        if (trailPts.length > 1) {
+          const curveLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(trailPts),
+            new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 })
+          );
+          shadowTrailGroup.add(curveLine);
+        }
+        sunPathLine.geometry.dispose();
+        sunPathLine.geometry = new THREE.BufferGeometry().setFromPoints(sunArcPts);
+      }
+
+      // ============================================================
+      // 10. UPDATE SIMULATION STATE -> 3D & HUD
+      // ============================================================
+      function updateSimulation() {
+        const seasonRad = state.seasonDeg * Math.PI / 180;
+        const tiltRad = state.axialTiltDeg * Math.PI / 180;
+        const decRad = getSolarDeclinationRad();
+        const isAus = (state.view === 'aus');
+        const latDeg = isAus ? -35 : 35;
+        const latRad = latDeg * Math.PI / 180;
+        const H_sun = (state.timeOfDay - 12) * Math.PI / 12;
+
+        // --- A. SPACE SCENE UPDATE ---
+        const ex = Math.sin(seasonRad) * ORBIT_RADIUS;
+        const ez = Math.cos(seasonRad) * ORBIT_RADIUS;
+        earthSystem.position.set(ex, 0, ez);
+
+        // Axial tilt toward -X (so North Pole leans toward Sun when Earth is at +X Summer Solstice)
+        earthTiltGroup.rotation.set(0, 0, tiltRad);
+
+        // Earth spin synced so Japan (139°E) faces Sun at 12:00 noon
+        const sunDirAngle = Math.atan2(-ex, -ez); // direction from Earth to Sun in XZ
+        earthSpinGroup.rotation.y = sunDirAngle + H_sun + Math.PI * 0.22;
+
+        // Moon position in Earth System
+        let effectiveMoonDeg = state.moonPhaseDeg;
+        if (state.mode === 'solar') {
+          effectiveMoonDeg = (state.eclipseProgress / 100) * 16; // around 0° (New Moon)
+        } else if (state.mode === 'lunar') {
+          effectiveMoonDeg = 180 + (state.eclipseProgress / 100) * 16; // around 180° (Full Moon)
+        }
+        const moonAngleFromSun = effectiveMoonDeg * Math.PI / 180;
+        // Vector Earth->Sun in XZ is (-sin(seasonRad), 0, -cos(seasonRad))
+        const baseToSun = Math.atan2(-ex, -ez);
+
+        // Tilt the Moon's orbit plane by 28° in normal mode so Full Moon rises cleanly ABOVE Earth
+        // (and New Moon dips below), ensuring sunlight hits the Moon unobstructed!
+        // In Solar/Lunar Eclipse modes, tilt becomes 0° so Sun-Earth-Moon align in a straight line.
+        moonOrbitGroup.rotation.y = baseToSun;
+        moonOrbitGroup.rotation.x = state.mode === 'normal' ? (28 * Math.PI / 180) : 0;
+
+        // Local +Z points toward Sun (New Moon = 0°), Local -Z points away from Sun (Full Moon = 180°)
+        moonMesh.position.set(
+          Math.sin(moonAngleFromSun) * MOON_ORBIT_RADIUS,
+          0,
+          Math.cos(moonAngleFromSun) * MOON_ORBIT_RADIUS
+        );
+
+        // Compute Moon's position in earthSystem & world space
+        const moonInEarth = moonMesh.position.clone().applyEuler(moonOrbitGroup.rotation);
+        const moonWorldPos = moonInEarth.clone().add(earthSystem.position);
+
+        // Sunlight ray from Sun to Moon (visible in normal mode to show light clearing Earth)
+        if (state.mode === 'normal') {
+          sunToMoonRay.visible = true;
+          const posAttr = sunToMoonRay.geometry.attributes.position;
+          const dirToMoon = moonWorldPos.clone().normalize();
+          const startPt = dirToMoon.clone().multiplyScalar(SUN_RADIUS + 0.4);
+          posAttr.setXYZ(0, startPt.x, startPt.y, startPt.z);
+          posAttr.setXYZ(1, moonWorldPos.x, moonWorldPos.y, moonWorldPos.z);
+          posAttr.needsUpdate = true;
+        } else {
+          sunToMoonRay.visible = false;
+        }
+
+        // Eclipse Shadow Cones in Space Scene
+        const awayFromSunDir = new THREE.Vector3(ex, 0, ez).normalize();
+        if (state.mode === 'lunar') {
+          earthUmbraCone.visible = true;
+          moonUmbraCone.visible = false;
+          earthUmbraCone.position.set(0, 0, 0);
+          earthUmbraCone.lookAt(awayFromSunDir.clone().multiplyScalar(20));
+          // Red copper tint on Moon when inside Earth's shadow
+          const depth = Math.max(0, 1 - Math.abs(state.eclipseProgress) / 50);
+          moonMat.color.setRGB(1.0, 1.0 - depth * 0.72, 1.0 - depth * 0.82);
+        } else if (state.mode === 'solar') {
+          earthUmbraCone.visible = false;
+          moonUmbraCone.visible = true;
+          moonUmbraCone.position.copy(moonInEarth);
+          moonUmbraCone.lookAt(moonInEarth.clone().add(awayFromSunDir.clone().multiplyScalar(20)));
+          moonMat.color.setRGB(1, 1, 1);
+        } else {
+          earthUmbraCone.visible = false;
+          moonUmbraCone.visible = false;
+          moonMat.color.setRGB(1, 1, 1);
+        }
+
+        spaceConstellationGroup.visible = state.showConstellations;
+
+        // --- B. GROUND SCENE UPDATE ---
+        const sunVec = horizontalVec(latRad, decRad, H_sun, 1);
+        const sunAltDeg = Math.asin(Math.max(-1, Math.min(1, sunVec.y))) * 180 / Math.PI;
+
+        groundSunMesh.position.copy(sunVec.clone().multiplyScalar(SKY_R));
+        groundSunCorona.position.copy(groundSunMesh.position);
+        groundSunLight.position.copy(sunVec.clone().multiplyScalar(32));
+
+        // Sky color & lighting based on Sun altitude (and Solar Eclipse darkness!)
+        let eclipseDarkness = 0;
+        if (state.mode === 'solar') {
+          eclipseDarkness = Math.max(0, 1 - Math.abs(state.eclipseProgress) / 38);
+        }
+        const dayFactor = Math.max(0, Math.min(1, (sunAltDeg + 6) / 22)) * (1 - eclipseDarkness * 0.92);
+        const skyColor = new THREE.Color(0x04091a).lerp(new THREE.Color(0x38bdf8), dayFactor);
+        if (sunAltDeg > -6 && sunAltDeg < 10 && eclipseDarkness < 0.5) {
+          skyColor.lerp(new THREE.Color(0xf97316), 0.35 * (1 - Math.abs(sunAltDeg - 2) / 8));
+        }
+        groundScene.background.copy(skyColor);
+        groundSunLight.intensity = sunAltDeg > 0 ? (0.3 + dayFactor * 1.7) : 0.0;
+        groundAmbient.intensity = 0.22 + dayFactor * 0.55;
+        groundSunCorona.scale.setScalar(11 + eclipseDarkness * 9);
+
+        // Ground Moon position
+        let moonHorizVec;
+        if (state.mode === 'solar') {
+          // Moon passes right in front of Sun in the sky!
+          const offsetAngle = (state.eclipseProgress / 100) * 0.14;
+          moonHorizVec = horizontalVec(latRad, decRad, H_sun + offsetAngle, SKY_R - 1.5);
+          groundMoonMesh.material.color.setRGB(0.05, 0.05, 0.08);
+        } else {
+          const moonH = H_sun - moonAngleFromSun;
+          const moonDec = state.mode === 'lunar' ? -decRad : decRad * 0.6;
+          moonHorizVec = horizontalVec(latRad, moonDec, moonH, SKY_R - 2.0);
+          if (state.mode === 'lunar') {
+            const depth = Math.max(0, 1 - Math.abs(state.eclipseProgress) / 50);
+            groundMoonMesh.material.color.setRGB(1.0, 1.0 - depth * 0.72, 1.0 - depth * 0.82);
+          } else {
+            groundMoonMesh.material.color.setRGB(1, 1, 1);
+          }
+        }
+        groundMoonMesh.position.copy(moonHorizVec);
+
+        // Shadow Bar & Shadow Telemetry
+        let shadowLenText = '夜 (影なし)';
+        let shadowDirText = '—';
+        if (sunVec.y > 0.03 && eclipseDarkness < 0.85) {
+          const sx = -1.0 * (sunVec.x / sunVec.y);
+          const sz = -1.0 * (sunVec.z / sunVec.y);
+          const realLen = Math.hypot(sx, sz);
+          const visualLen = Math.min(5.2, realLen * POLE_HEIGHT);
+          shadowBar.visible = true;
+          shadowBar.scale.set(1, 1, visualLen);
+          // shadowBar extends along -Z locally; rotate to point toward (sx, sz)
+          shadowBar.rotation.y = Math.atan2(-sx, -sz);
+          shadowLenText = realLen > 12 ? '12m以上' : `${realLen.toFixed(2)}m`;
+          shadowDirText = getCompassDirJP(sx, sz);
+        } else {
+          shadowBar.visible = false;
+        }
+
+        // Daily Shadow Trail
+        shadowTrailGroup.visible = state.showShadowTrail;
+        sunPathLine.visible = state.showShadowTrail;
+        rebuildShadowTrail(latDeg, decRad);
+
+        // Ground Constellations (Real LST = SunRA + H_sun)
+        const sunRA = seasonRad; // 0h at Mar 21, 6h at Jun 21, 12h at Sep 23, 18h at Dec 22
+        const lst = sunRA + H_sun;
+        const starOpacity = Math.max(0.12, 1.0 - dayFactor * 0.88);
+        groundConstellationGroup.visible = state.showConstellations;
+        groundBgStars.material.opacity = starOpacity * 0.85;
+        groundBgStars.rotation.y = -lst;
+
+        if (state.showConstellations && (state.view === 'japan' || state.view === 'aus')) {
+          groundConstellationEntries.forEach(entry => {
+            const pts = [];
+            let visibleCount = 0;
+            const center = new THREE.Vector3();
+            entry.starMeshes.forEach(sm => {
+              const starRA = (sm.ra / 24) * Math.PI * 2;
+              const starDec = sm.dec * Math.PI / 180;
+              const v = horizontalVec(latRad, starDec, lst - starRA, SKY_R + 3);
+              sm.mesh.position.copy(v);
+              sm.mesh.visible = v.y > -2;
+              if (v.y > 0) visibleCount++;
+              pts.push(v);
+              center.add(v);
+            });
+            const arr = entry.lineGeo.attributes.position.array;
+            entry.data.lines.forEach(([a, b], idx) => {
+              arr[idx * 6]     = pts[a].x; arr[idx * 6 + 1] = pts[a].y; arr[idx * 6 + 2] = pts[a].z;
+              arr[idx * 6 + 3] = pts[b].x; arr[idx * 6 + 4] = pts[b].y; arr[idx * 6 + 5] = pts[b].z;
+            });
+            entry.lineGeo.attributes.position.needsUpdate = true;
+            entry.lineMesh.material.opacity = starOpacity * 0.72;
+            entry.lineMesh.visible = visibleCount > 0;
+            center.divideScalar(pts.length);
+            entry.label.position.copy(center.clone().multiplyScalar(0.94));
+            entry.label.visible = visibleCount > 0 && center.y > 1.5;
+            entry.label.material.opacity = starOpacity;
+          });
+        }
+
+        // --- C. UPDATE HUD TEXTS ---
+        const hh = Math.floor(state.timeOfDay) % 24;
+        const mm = Math.floor((state.timeOfDay - Math.floor(state.timeOfDay)) * 60);
+        document.getElementById('time-display').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        document.getElementById('tilt-display').textContent = `${state.axialTiltDeg.toFixed(1)}°`;
+
+        // Season label (with ruby)
+        const monthNum = Math.round(((state.seasonDeg / 360) * 12 + 3) % 12) || 12;
+        let seasonHtml = '<ruby>春<rt>はる</rt></ruby>';
+        let shortSeasonHtml = '<ruby>春<rt>はる</rt></ruby>';
+        let shortSeasonKey = '春';
+        if (state.seasonDeg >= 338 || state.seasonDeg < 23) {
+          seasonHtml = '3<ruby>月<rt>がつ</rt></ruby>（<ruby>春分<rt>しゅんぶん</rt></ruby>）';
+          shortSeasonHtml = '<ruby>春分<rt>しゅんぶん</rt></ruby>'; shortSeasonKey = '春分';
+        } else if (state.seasonDeg < 68) {
+          seasonHtml = `${monthNum}<ruby>月<rt>がつ</rt></ruby>（<ruby>春<rt>はる</rt></ruby>）`;
+          shortSeasonHtml = '<ruby>春<rt>はる</rt></ruby>'; shortSeasonKey = '春';
+        } else if (state.seasonDeg < 113) {
+          seasonHtml = '6<ruby>月<rt>がつ</rt></ruby>（<ruby>夏至<rt>げし</rt></ruby>）';
+          shortSeasonHtml = '<ruby>夏至<rt>げし</rt></ruby>'; shortSeasonKey = '夏至';
+        } else if (state.seasonDeg < 158) {
+          seasonHtml = `${monthNum}<ruby>月<rt>がつ</rt></ruby>（<ruby>夏<rt>なつ</rt></ruby>）`;
+          shortSeasonHtml = '<ruby>夏<rt>なつ</rt></ruby>'; shortSeasonKey = '夏';
+        } else if (state.seasonDeg < 203) {
+          seasonHtml = '9<ruby>月<rt>がつ</rt></ruby>（<ruby>秋分<rt>しゅうぶん</rt></ruby>）';
+          shortSeasonHtml = '<ruby>秋分<rt>しゅうぶん</rt></ruby>'; shortSeasonKey = '秋分';
+        } else if (state.seasonDeg < 248) {
+          seasonHtml = `${monthNum}<ruby>月<rt>がつ</rt></ruby>（<ruby>秋<rt>あき</rt></ruby>）`;
+          shortSeasonHtml = '<ruby>秋<rt>あき</rt></ruby>'; shortSeasonKey = '秋';
+        } else if (state.seasonDeg < 293) {
+          seasonHtml = '12<ruby>月<rt>がつ</rt></ruby>（<ruby>冬至<rt>とうじ</rt></ruby>）';
+          shortSeasonHtml = '<ruby>冬至<rt>とうじ</rt></ruby>'; shortSeasonKey = '冬至';
+        } else {
+          seasonHtml = `${monthNum}<ruby>月<rt>がつ</rt></ruby>（<ruby>冬<rt>ふゆ</rt></ruby>）`;
+          shortSeasonHtml = '<ruby>冬<rt>ふゆ</rt></ruby>'; shortSeasonKey = '冬';
+        }
+        document.getElementById('season-display').innerHTML = seasonHtml;
+        document.getElementById('season-short-badge').innerHTML = isAus
+          ? (shortSeasonKey === '夏至' ? '<ruby>南<rt>みなみ</rt></ruby>は<ruby>冬<rt>ふゆ</rt></ruby>' : shortSeasonKey === '冬至' ? '<ruby>南<rt>みなみ</rt></ruby>は<ruby>夏<rt>なつ</rt></ruby>' : shortSeasonHtml)
+          : shortSeasonHtml;
+
+        document.getElementById('loc-header').innerHTML = isAus
+          ? '📍 <ruby>豪州<rt>ごうしゅう</rt></ruby> (<ruby>南緯<rt>なんい</rt></ruby>35°)'
+          : '📍 <ruby>日本<rt>にほん</rt></ruby> (<ruby>北緯<rt>ほくい</rt></ruby>35°)';
+        document.getElementById('sun-alt-val').innerHTML = sunAltDeg > 0
+          ? `${sunAltDeg.toFixed(1)}°`
+          : '<ruby>地平線<rt>ちへいせん</rt></ruby>の<ruby>下<rt>した</rt></ruby>';
+        document.getElementById('shadow-len-val').innerHTML = shadowLenText === '夜 (影なし)'
+          ? '<ruby>夜<rt>よる</rt></ruby>(<ruby>影<rt>かげ</rt></ruby>なし)'
+          : shadowLenText === '12m以上' ? '12m<ruby>以上<rt>いじょう</rt></ruby>' : shadowLenText;
+        document.getElementById('shadow-dir-val').textContent = shadowDirText;
+        document.getElementById('daylen-val').innerHTML = `${computeDayLengthHours(latDeg, decRad).toFixed(1)}<ruby>時間<rt>じかん</rt></ruby>`;
+
+        // Moon Phase HUD (with ruby)
+        const moonInfo = getMoonPhaseInfo(effectiveMoonDeg);
+        const moonPhaseRubyMap = {
+          '新月（しんげつ）': '<ruby>新月<rt>しんげつ</rt></ruby>',
+          '三日月（みかづき）': '<ruby>三日月<rt>みかづき</rt></ruby>',
+          '上弦の月（半月）': '<ruby>上弦<rt>じょうげん</rt></ruby>の<ruby>月<rt>つき</rt></ruby>（<ruby>半月<rt>はんげつ</rt></ruby>）',
+          '十三夜〜満ちる月': '<ruby>満<rt>み</rt></ruby>ちていく<ruby>月<rt>つき</rt></ruby>',
+          '満月（まんげつ）': '<ruby>満月<rt>まんげつ</rt></ruby>',
+          '欠けゆく月': '<ruby>欠<rt>か</rt></ruby>けていく<ruby>月<rt>つき</rt></ruby>',
+          '下弦の月（半月）': '<ruby>下弦<rt>かげん</rt></ruby>の<ruby>月<rt>つき</rt></ruby>（<ruby>半月<rt>はんげつ</rt></ruby>）',
+          '明けの三日月': '<ruby>明<rt>あ</rt></ruby>けの<ruby>三日月<rt>みかづき</rt></ruby>'
+        };
+        const badge = document.getElementById('eclipse-badge');
+        if (state.mode === 'solar') {
+          document.getElementById('moon-phase-name').innerHTML = '<ruby>日食<rt>にっしょく</rt></ruby>（<ruby>太陽<rt>たいよう</rt></ruby>がかくれる）';
+          document.getElementById('moon-age-label').innerHTML = '<ruby>新月<rt>しんげつ</rt></ruby>のとき';
+          document.getElementById('moon-illum-text').innerHTML = Math.abs(state.eclipseProgress) < 15
+            ? '<ruby>皆既日食<rt>かいきにっしょく</rt></ruby>！'
+            : '<ruby>部分日食<rt>ぶぶんにっしょく</rt></ruby>';
+          badge.innerHTML = '<ruby>太陽<rt>たいよう</rt></ruby>→<ruby>月<rt>つき</rt></ruby>→<ruby>地球<rt>ちきゅう</rt></ruby>';
+          badge.classList.remove('hidden');
+        } else if (state.mode === 'lunar') {
+          document.getElementById('moon-phase-name').innerHTML = '<ruby>月食<rt>げっしょく</rt></ruby>（<ruby>地球<rt>ちきゅう</rt></ruby>の<ruby>影<rt>かげ</rt></ruby>）';
+          document.getElementById('moon-age-label').innerHTML = '<ruby>満月<rt>まんげつ</rt></ruby>のとき';
+          document.getElementById('moon-illum-text').innerHTML = Math.abs(state.eclipseProgress) < 25
+            ? '<ruby>赤銅色<rt>しゃくどういろ</rt></ruby>の<ruby>皆既月食<rt>かいきげっしょく</rt></ruby>！'
+            : '<ruby>部分月食<rt>ぶぶんげっしょく</rt></ruby>';
+          badge.innerHTML = '<ruby>太陽<rt>たいよう</rt></ruby>→<ruby>地球<rt>ちきゅう</rt></ruby>→<ruby>月<rt>つき</rt></ruby>';
+          badge.classList.remove('hidden');
+        } else {
+          document.getElementById('moon-phase-name').innerHTML = moonPhaseRubyMap[moonInfo.name] || moonInfo.name;
+          document.getElementById('moon-age-label').innerHTML = `<ruby>月齢<rt>げつれい</rt></ruby> ${moonInfo.age}`;
+          document.getElementById('moon-illum-text').innerHTML = `<ruby>光<rt>ひか</rt></ruby>る<ruby>割合<rt>わりあい</rt></ruby> ${moonInfo.illum}%`;
+          badge.classList.add('hidden');
+        }
+        drawMoonPhaseHUD();
+        updateLearningGuide(shortSeasonHtml, isAus, sunAltDeg);
+      }
+
+      function updateLearningGuide(shortSeasonHtml, isAus, sunAltDeg) {
+        const iconEl = document.getElementById('guide-icon');
+        const titleEl = document.getElementById('guide-title');
+        const textEl = document.getElementById('guide-text');
+
+        if (state.mode === 'solar') {
+          iconEl.textContent = '🌑';
+          titleEl.innerHTML = '<ruby>日食<rt>にっしょく</rt></ruby>モード（<ruby>太陽<rt>たいよう</rt></ruby> → <ruby>月<rt>つき</rt></ruby> → <ruby>地球<rt>ちきゅう</rt></ruby>）';
+          textEl.innerHTML = 'ふだんは<ruby>傾<rt>かたむ</rt></ruby>いている<ruby>月<rt>つき</rt></ruby>の<ruby>軌道<rt>きどう</rt></ruby>がたまたま<ruby>一直線<rt>いっちょくせん</rt></ruby>にならぶと、<ruby>月<rt>つき</rt></ruby>の<ruby>影<rt>かげ</rt></ruby>が<ruby>地球<rt>ちきゅう</rt></ruby>に<ruby>落<rt>お</rt></ruby>ちて<ruby>日食<rt>にっしょく</rt></ruby>になるよ！「<ruby>日本<rt>にほん</rt></ruby>(<ruby>北<rt>きた</rt></ruby>)」<ruby>視点<rt>してん</rt></ruby>で<ruby>正午<rt>しょうご</rt></ruby>にすると<ruby>空<rt>そら</rt></ruby>が<ruby>暗<rt>くら</rt></ruby>くなるよ。';
+          return;
+        }
+        if (state.mode === 'lunar') {
+          iconEl.textContent = '🔴';
+          titleEl.innerHTML = '<ruby>月食<rt>げっしょく</rt></ruby>モード（<ruby>太陽<rt>たいよう</rt></ruby> → <ruby>地球<rt>ちきゅう</rt></ruby> → <ruby>月<rt>つき</rt></ruby>）';
+          textEl.innerHTML = '<ruby>満月<rt>まんげつ</rt></ruby>が<ruby>地球<rt>ちきゅう</rt></ruby>の<ruby>影<rt>かげ</rt></ruby>（<ruby>本影<rt>ほんえい</rt></ruby>）にすっぽり<ruby>入<rt>はい</rt></ruby>ると<ruby>月食<rt>げっしょく</rt></ruby>になるよ！<ruby>地球<rt>ちきゅう</rt></ruby>の<ruby>大気<rt>たいき</rt></ruby>を<ruby>通<rt>とお</rt></ruby>った<ruby>赤<rt>あか</rt></ruby>い<ruby>光<rt>ひかり</rt></ruby>がとどくため、<ruby>皆既月食<rt>かいきげっしょく</rt></ruby>のときは<ruby>赤銅色<rt>しゃくどういろ</rt></ruby>に<ruby>光<rt>ひか</rt></ruby>るんだ。';
+          return;
+        }
+        if (state.axialTiltDeg < 1.0) {
+          iconEl.textContent = '🧭';
+          titleEl.innerHTML = '<ruby>地軸<rt>ちじく</rt></ruby>の<ruby>傾<rt>かたむ</rt></ruby>き 0° <ruby>実験中<rt>じっけんちゅう</rt></ruby>！';
+          textEl.innerHTML = '<ruby>傾<rt>かたむ</rt></ruby>きを0°にすると、どの<ruby>季節<rt>きせつ</rt></ruby>でも<ruby>昼<rt>ひる</rt></ruby>の<ruby>長<rt>なが</rt></ruby>さはずっと12<ruby>時間<rt>じかん</rt></ruby>・<ruby>太陽<rt>たいよう</rt></ruby>の<ruby>高<rt>たか</rt></ruby>さも<ruby>変<rt>か</rt></ruby>わらないよ！<ruby>季節<rt>きせつ</rt></ruby>が<ruby>生<rt>う</rt></ruby>まれる<ruby>理由<rt>りゆう</rt></ruby>は23.4°の<ruby>傾<rt>かたむ</rt></ruby>きなんだね。';
+          return;
+        }
+        if (isAus) {
+          iconEl.textContent = '🇦🇺';
+          titleEl.innerHTML = '<ruby>南半球<rt>みなみはんきゅう</rt></ruby>（オーストラリア）から<ruby>見<rt>み</rt></ruby>た<ruby>空<rt>そら</rt></ruby>';
+          textEl.innerHTML = '<ruby>南半球<rt>みなみはんきゅう</rt></ruby>では<ruby>太陽<rt>たいよう</rt></ruby>は「<ruby>北<rt>きた</rt></ruby>の<ruby>空<rt>そら</rt></ruby>」を<ruby>通<rt>とお</rt></ruby>り、<ruby>正午<rt>しょうご</rt></ruby>の<ruby>影<rt>かげ</rt></ruby>は「<ruby>南<rt>みなみ</rt></ruby>」にできるよ！<ruby>夜<rt>よる</rt></ruby>にすると<ruby>日本<rt>にほん</rt></ruby>では<ruby>見<rt>み</rt></ruby>えない「みなみじゅうじ<ruby>座<rt>ざ</rt></ruby>」や、さかさまのオリオン<ruby>座<rt>ざ</rt></ruby>が<ruby>見<rt>み</rt></ruby>えるよ。';
+          return;
+        }
+        if (state.view === 'japan') {
+          if (sunAltDeg <= 0) {
+            iconEl.textContent = '✨';
+            titleEl.innerHTML = '<ruby>夜<rt>よる</rt></ruby>の<ruby>空<rt>そら</rt></ruby>と<ruby>星座<rt>せいざ</rt></ruby>（<ruby>日周運動<rt>にっしゅううんどう</rt></ruby>・<ruby>年周運動<rt>ねんしゅううんどう</rt></ruby>）';
+            textEl.innerHTML = '<ruby>北<rt>きた</rt></ruby>の<ruby>空<rt>そら</rt></ruby>の「<ruby>北極星<rt>ほっきょくせい</rt></ruby>」はほとんど<ruby>動<rt>うご</rt></ruby>かず、まわりの<ruby>星<rt>ほし</rt></ruby>が<ruby>反時計回<rt>はんとけいまわ</rt></ruby>りに<ruby>回<rt>まわ</rt></ruby>るよ！<ruby>季節<rt>きせつ</rt></ruby>スライダーを<ruby>動<rt>うご</rt></ruby>かして、<ruby>春夏秋冬<rt>しゅんかしゅうとう</rt></ruby>の<ruby>星座<rt>せいざ</rt></ruby>が<ruby>入<rt>い</rt></ruby>れかわるのを<ruby>確<rt>たし</rt></ruby>かめよう。';
+          } else {
+            iconEl.textContent = '📏';
+            titleEl.innerHTML = '<ruby>時間<rt>じかん</rt></ruby>による<ruby>太陽<rt>たいよう</rt></ruby>と<ruby>影<rt>かげ</rt></ruby>のでき<ruby>方<rt>かた</rt></ruby>';
+            textEl.innerHTML = '<ruby>太陽<rt>たいよう</rt></ruby>は<ruby>東<rt>ひがし</rt></ruby>から<ruby>南<rt>みなみ</rt></ruby>を<ruby>通<rt>とお</rt></ruby>り<ruby>西<rt>にし</rt></ruby>へ<ruby>動<rt>うご</rt></ruby>くよ。<ruby>影<rt>かげ</rt></ruby>は<ruby>太陽<rt>たいよう</rt></ruby>と<ruby>反対側<rt>はんたいがわ</rt></ruby>にでき、<ruby>朝<rt>あさ</rt></ruby>と<ruby>夕方<rt>ゆうがた</rt></ruby>は<ruby>長<rt>なが</rt></ruby>く、<ruby>正午<rt>しょうご</rt></ruby>（<ruby>南中<rt>なんちゅう</rt></ruby>）は<ruby>北向<rt>きたむ</rt></ruby>きで<ruby>一番短<rt>いちばんみじか</rt></ruby>くなるよ！';
+          }
+          return;
+        }
+        if (state.view === 'earth-close') {
+          iconEl.textContent = '🌕';
+          titleEl.innerHTML = '<ruby>月<rt>つき</rt></ruby>の<ruby>満<rt>み</rt></ruby>ち<ruby>欠<rt>か</rt></ruby>けと<ruby>軌道<rt>きどう</rt></ruby>の<ruby>傾<rt>かたむ</rt></ruby>き';
+          textEl.innerHTML = 'ふだんの<ruby>月<rt>つき</rt></ruby>の<ruby>軌道<rt>きどう</rt></ruby>は<ruby>少<rt>すこ</rt></ruby>し<ruby>傾<rt>かたむ</rt></ruby>いているから、<ruby>満月<rt>まんげつ</rt></ruby>のときも<ruby>地球<rt>ちきゅう</rt></ruby>の<ruby>影<rt>かげ</rt></ruby>をよけて<ruby>太陽<rt>たいよう</rt></ruby>の<ruby>光<rt>ひかり</rt></ruby>がまっすぐ<ruby>当<rt>あ</rt></ruby>たるよ！<ruby>毎月<rt>まいつき</rt></ruby><ruby>月食<rt>げっしょく</rt></ruby>にならない<ruby>理由<rt>りゆう</rt></ruby>がわかるね。';
+          return;
+        }
+        iconEl.textContent = '🌍';
+        titleEl.innerHTML = `${shortSeasonHtml}の<ruby>地球<rt>ちきゅう</rt></ruby>と<ruby>公転<rt>こうてん</rt></ruby>・<ruby>地軸<rt>ちじく</rt></ruby>の<ruby>傾<rt>かたむ</rt></ruby>き`;
+        textEl.innerHTML = '<ruby>地軸<rt>ちじく</rt></ruby>が<ruby>同<rt>おな</rt></ruby>じ<ruby>向<rt>む</rt></ruby>きに23.4°<ruby>傾<rt>かたむ</rt></ruby>いたまま<ruby>公転<rt>こうてん</rt></ruby>するから、<ruby>北半球<rt>きたはんきゅう</rt></ruby>と<ruby>南半球<rt>みなみはんきゅう</rt></ruby>に<ruby>当<rt>あ</rt></ruby>たる<ruby>光<rt>ひかり</rt></ruby>の<ruby>角度<rt>かくど</rt></ruby>が<ruby>変<rt>か</rt></ruby>わって<ruby>季節<rt>きせつ</rt></ruby>が<ruby>生<rt>う</rt></ruby>まれるよ！';
+      }
+
+      // ============================================================
+      // 11. UI EVENT BINDINGS
+      // ============================================================
+      function setActiveGroup(ids, activeId, activeClass = 'active') {
+        ids.forEach(id => {
+          const el = document.getElementById(id);
+          el.classList.remove('active', 'active-amber', 'active-rose');
+          if (id === activeId) el.classList.add(activeClass);
+        });
+      }
+
+      const viewIds = ['view-space', 'view-japan', 'view-aus', 'view-earth-close'];
+      function switchView(view) {
+        state.view = view;
+        setActiveGroup(viewIds, `view-${view}`);
+        // Attach cameraRig to active scene
+        if (view === 'japan' || view === 'aus') {
+          if (cameraRig.parent !== groundScene) groundScene.add(cameraRig);
+        } else {
+          if (cameraRig.parent !== spaceScene) spaceScene.add(cameraRig);
+        }
+        resetCameraForView(view);
+        playTone(520, 0.09, 'triangle');
+        updateSimulation();
+      }
+      document.getElementById('view-space').addEventListener('click', () => switchView('space'));
+      document.getElementById('view-japan').addEventListener('click', () => switchView('japan'));
+      document.getElementById('view-aus').addEventListener('click', () => switchView('aus'));
+      document.getElementById('view-earth-close').addEventListener('click', () => switchView('earth-close'));
+
+      const modeIds = ['mode-normal', 'mode-solar', 'mode-lunar'];
+      function switchMode(mode) {
+        state.mode = mode;
+        const ec = document.getElementById('eclipse-controls');
+        if (mode === 'normal') {
+          setActiveGroup(modeIds, 'mode-normal', 'active');
+          ec.classList.add('hidden');
+          state.playEclipse = false;
+        } else if (mode === 'solar') {
+          setActiveGroup(modeIds, 'mode-solar', 'active-amber');
+          ec.classList.remove('hidden');
+          document.getElementById('eclipse-ctrl-title').innerHTML = '🌑 <ruby>日食<rt>にっしょく</rt></ruby>の<ruby>進<rt>すす</rt></ruby>みぐあい';
+          state.eclipseProgress = 0;
+          state.timeOfDay = 12.0;
+          document.getElementById('slider-time').value = 12;
+          document.getElementById('slider-eclipse').value = 0;
+          if (state.view === 'space') switchView('earth-close');
+        } else {
+          setActiveGroup(modeIds, 'mode-lunar', 'active-rose');
+          ec.classList.remove('hidden');
+          document.getElementById('eclipse-ctrl-title').innerHTML = '🔴 <ruby>月食<rt>げっしょく</rt></ruby>の<ruby>進<rt>すす</rt></ruby>みぐあい';
+          state.eclipseProgress = 0;
+          state.timeOfDay = 23.0;
+          document.getElementById('slider-time').value = 23;
+          document.getElementById('slider-eclipse').value = 0;
+          if (state.view === 'space') switchView('earth-close');
+        }
+        document.getElementById('btn-eclipse-play').textContent = state.playEclipse ? '⏸ 停止' : '▶ 自動再生';
+        playTone(mode === 'normal' ? 440 : 660, 0.1, 'sine');
+        updateSimulation();
+      }
+      document.getElementById('mode-normal').addEventListener('click', () => switchMode('normal'));
+      document.getElementById('mode-solar').addEventListener('click', () => switchMode('solar'));
+      document.getElementById('mode-lunar').addEventListener('click', () => switchMode('lunar'));
+
+      // Sliders
+      document.getElementById('slider-eclipse').addEventListener('input', (e) => {
+        state.eclipseProgress = parseFloat(e.target.value);
+        updateSimulation();
+      });
+      document.getElementById('btn-eclipse-play').addEventListener('click', () => {
+        state.playEclipse = !state.playEclipse;
+        document.getElementById('btn-eclipse-play').textContent = state.playEclipse ? '⏸ 停止' : '▶ 自動再生';
+        playTone(580, 0.06);
+      });
+
+      document.getElementById('slider-time').addEventListener('input', (e) => {
+        state.timeOfDay = parseFloat(e.target.value);
+        updateSimulation();
+      });
+      document.getElementById('btn-play-rot').addEventListener('click', () => {
+        state.playRotation = !state.playRotation;
+        const b = document.getElementById('btn-play-rot');
+        b.textContent = state.playRotation ? '⏸ 自転を停止' : '▶ 自転を再生';
+        b.classList.toggle('active', state.playRotation);
+        playTone(480, 0.06);
+      });
+      document.getElementById('btn-time-morning').addEventListener('click', () => {
+        state.timeOfDay = 9.0; document.getElementById('slider-time').value = 9; playTone(520, 0.05); updateSimulation();
+      });
+      document.getElementById('btn-time-noon').addEventListener('click', () => {
+        state.timeOfDay = 12.0; document.getElementById('slider-time').value = 12; playTone(600, 0.05); updateSimulation();
+      });
+      document.getElementById('btn-time-night').addEventListener('click', () => {
+        state.timeOfDay = 21.0; document.getElementById('slider-time').value = 21; playTone(380, 0.05); updateSimulation();
+      });
+
+      const seasonBtns = ['btn-spring', 'btn-summer', 'btn-autumn', 'btn-winter'];
+      function setSeason(deg, btnId) {
+        state.seasonDeg = deg;
+        document.getElementById('slider-season').value = deg;
+        setActiveGroup(seasonBtns, btnId);
+        playTone(500, 0.06);
+        updateSimulation();
+      }
+      document.getElementById('slider-season').addEventListener('input', (e) => {
+        state.seasonDeg = parseFloat(e.target.value);
+        setActiveGroup(seasonBtns, '');
+        updateSimulation();
+      });
+      document.getElementById('btn-spring').addEventListener('click', () => setSeason(0, 'btn-spring'));
+      document.getElementById('btn-summer').addEventListener('click', () => setSeason(90, 'btn-summer'));
+      document.getElementById('btn-autumn').addEventListener('click', () => setSeason(180, 'btn-autumn'));
+      document.getElementById('btn-winter').addEventListener('click', () => setSeason(270, 'btn-winter'));
+      document.getElementById('btn-play-rev').addEventListener('click', () => {
+        state.playRevolution = !state.playRevolution;
+        const b = document.getElementById('btn-play-rev');
+        b.textContent = state.playRevolution ? '⏸ 公転を停止' : '▶ 公転をゆっくり再生';
+        b.classList.toggle('active', state.playRevolution);
+        playTone(460, 0.06);
+      });
+
+      const tiltBtns = ['btn-tilt-0', 'btn-tilt-23', 'btn-tilt-45'];
+      function setTilt(deg, btnId) {
+        state.axialTiltDeg = deg;
+        document.getElementById('slider-tilt').value = deg;
+        setActiveGroup(tiltBtns, btnId);
+        playTone(540, 0.06);
+        updateSimulation();
+      }
+      document.getElementById('slider-tilt').addEventListener('input', (e) => {
+        state.axialTiltDeg = parseFloat(e.target.value);
+        setActiveGroup(tiltBtns, '');
+        updateSimulation();
+      });
+      document.getElementById('btn-tilt-0').addEventListener('click', () => setTilt(0, 'btn-tilt-0'));
+      document.getElementById('btn-tilt-23').addEventListener('click', () => setTilt(23.4, 'btn-tilt-23'));
+      document.getElementById('btn-tilt-45').addEventListener('click', () => setTilt(45, 'btn-tilt-45'));
+
+      const moonBtns = ['btn-moon-new', 'btn-moon-first', 'btn-moon-full', 'btn-moon-last'];
+      function setMoon(deg, btnId) {
+        if (state.mode !== 'normal') switchMode('normal');
+        state.moonPhaseDeg = deg;
+        document.getElementById('slider-moon').value = deg;
+        setActiveGroup(moonBtns, btnId);
+        playTone(620, 0.06);
+        updateSimulation();
+      }
+      document.getElementById('slider-moon').addEventListener('input', (e) => {
+        if (state.mode !== 'normal') switchMode('normal');
+        state.moonPhaseDeg = parseFloat(e.target.value);
+        setActiveGroup(moonBtns, '');
+        updateSimulation();
+      });
+      document.getElementById('btn-moon-new').addEventListener('click', () => setMoon(0, 'btn-moon-new'));
+      document.getElementById('btn-moon-first').addEventListener('click', () => setMoon(90, 'btn-moon-first'));
+      document.getElementById('btn-moon-full').addEventListener('click', () => setMoon(180, 'btn-moon-full'));
+      document.getElementById('btn-moon-last').addEventListener('click', () => setMoon(270, 'btn-moon-last'));
+      document.getElementById('btn-play-moon').addEventListener('click', () => {
+        if (state.mode !== 'normal') switchMode('normal');
+        state.playMoon = !state.playMoon;
+        const b = document.getElementById('btn-play-moon');
+        b.textContent = state.playMoon ? '⏸ 停止' : '▶ 月を回す';
+        b.classList.toggle('active', state.playMoon);
+        playTone(580, 0.06);
+      });
+
+      document.getElementById('toggle-constellations').addEventListener('click', (e) => {
+        state.showConstellations = !state.showConstellations;
+        e.currentTarget.classList.toggle('active', state.showConstellations);
+        playTone(700, 0.05);
+        updateSimulation();
+      });
+      document.getElementById('toggle-shadow-trail').addEventListener('click', (e) => {
+        state.showShadowTrail = !state.showShadowTrail;
+        e.currentTarget.classList.toggle('active', state.showShadowTrail);
+        playTone(700, 0.05);
+        updateSimulation();
+      });
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        resetCameraForView(state.view);
+        playTone(420, 0.06);
+      });
+      document.getElementById('btn-sound').addEventListener('click', (e) => {
+        state.soundEnabled = !state.soundEnabled;
+        e.currentTarget.textContent = state.soundEnabled ? '🔊' : '🔇';
+        if (state.soundEnabled) playTone(560, 0.07);
+      });
+      document.getElementById('btn-toggle-panel').addEventListener('click', () => {
+        state.panelOpen = !state.panelOpen;
+        const panel = document.getElementById('control-panel');
+        panel.style.transform = state.panelOpen ? 'translateX(0)' : 'translateX(-115%)';
+        panel.style.opacity = state.panelOpen ? '1' : '0';
+        panel.style.pointerEvents = state.panelOpen ? 'auto' : 'none';
+        playTone(440, 0.05);
+      });
+
+      // ============================================================
+      // 12. WEBXR (META QUEST) SUPPORT
+      // ============================================================
+      let xrSession = null;
+      const btnVr = document.getElementById('btn-vr');
+      const vrLabel = document.getElementById('vr-label');
+
+      async function checkXRSupport() {
+        if ('xr' in navigator && navigator.xr) {
+          try {
+            const supported = await navigator.xr.isSessionSupported('immersive-vr');
+            if (supported) {
+              vrLabel.textContent = 'VRに入る';
+              btnVr.classList.add('border-sky-400', 'text-white');
+            }
+          } catch (e) {}
+        }
+      }
+      checkXRSupport();
+
+      // Quest Controller interactions in VR:
+      // Right trigger cycles viewpoint; Left trigger toggles rotation playback
+      const ctrl0 = renderer.xr.getController(0);
+      const ctrl1 = renderer.xr.getController(1);
+      ctrl0.addEventListener('selectstart', () => {
+        const order = ['space', 'japan', 'aus', 'earth-close'];
+        const next = order[(order.indexOf(state.view) + 1) % order.length];
+        switchView(next);
+      });
+      ctrl1.addEventListener('selectstart', () => {
+        state.playRotation = !state.playRotation;
+      });
+      cameraRig.add(ctrl0, ctrl1);
+
+      btnVr.addEventListener('click', async () => {
+        if (!('xr' in navigator) || !navigator.xr) {
+          showToast('Meta Questの標準ブラウザでこのHTMLを開くとVRモードで入れます！（PC/スマホではこのまま3D操作できます）');
+          return;
+        }
+        try {
+          if (xrSession) {
+            await xrSession.end();
+            return;
+          }
+          const supported = await navigator.xr.isSessionSupported('immersive-vr');
+          if (!supported) {
+            showToast('この端末はVRヘッドセット未接続です。Meta Questのブラウザで開くとVRに入れます！');
+            return;
+          }
+          xrSession = await navigator.xr.requestSession('immersive-vr', {
+            optionalFeatures: ['local-floor', 'bounded-floor']
+          });
+          renderer.xr.setSession(xrSession);
+          state.vrActive = true;
+          vrLabel.textContent = 'VR終了';
+          xrSession.addEventListener('end', () => {
+            xrSession = null;
+            state.vrActive = false;
+            vrLabel.textContent = 'VRに入る';
+          });
+        } catch (err) {
+          showToast('VRの起動にはHTTPS環境またはMeta Questブラウザが必要です。');
+        }
+      });
+
+      // ============================================================
+      // 13. RESIZE & MAIN ANIMATION LOOP
+      // ============================================================
+      function onResize() {
+        const w = container.clientWidth || window.innerWidth;
+        const h = container.clientHeight || window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+      window.addEventListener('resize', onResize);
+
+      let prevTime = performance.now();
+      renderer.setAnimationLoop((now) => {
+        const dt = Math.min(0.05, (now - prevTime) / 1000);
+        prevTime = now;
+
+        let changed = false;
+        if (state.playRotation) {
+          state.timeOfDay = (state.timeOfDay + dt * 2.8) % 24;
+          document.getElementById('slider-time').value = state.timeOfDay;
+          changed = true;
+        }
+        if (state.playRevolution) {
+          state.seasonDeg = (state.seasonDeg + dt * 16) % 360;
+          document.getElementById('slider-season').value = Math.round(state.seasonDeg);
+          changed = true;
+        }
+        if (state.playMoon && state.mode === 'normal') {
+          state.moonPhaseDeg = (state.moonPhaseDeg + dt * 36) % 360;
+          document.getElementById('slider-moon').value = Math.round(state.moonPhaseDeg);
+          changed = true;
+        }
+        if (state.playEclipse && state.mode !== 'normal') {
+          state.eclipseProgress += dt * 38;
+          if (state.eclipseProgress > 100) state.eclipseProgress = -100;
+          document.getElementById('slider-eclipse').value = Math.round(state.eclipseProgress);
+          changed = true;
+        }
+        if (changed) updateSimulation();
+
+        // Update Camera Position
+        if (!state.vrActive) {
+          let target = new THREE.Vector3(0, 0, 0);
+          if (state.view === 'earth-close') {
+            target.copy(earthSystem.position);
+          } else if (state.view === 'japan' || state.view === 'aus') {
+            target.set(0, 1.3, 0);
+          }
+          const r = camCtrl.distance;
+          const cx = target.x + r * Math.cos(camCtrl.pitch) * Math.sin(camCtrl.yaw);
+          const cy = target.y + r * Math.sin(camCtrl.pitch);
+          const cz = target.z + r * Math.cos(camCtrl.pitch) * Math.cos(camCtrl.yaw);
+          cameraRig.position.set(0, 0, 0);
+          camera.position.set(cx, Math.max(state.view === 'japan' || state.view === 'aus' ? 0.5 : -100, cy), cz);
+          camera.lookAt(target);
+        } else {
+          // VR standing positions
+          if (state.view === 'space') {
+            cameraRig.position.set(0, 16, 42);
+          } else if (state.view === 'earth-close') {
+            cameraRig.position.set(earthSystem.position.x, 3, earthSystem.position.z + 13);
+          } else {
+            cameraRig.position.set(0, 0, 4.5);
+          }
+        }
+
+        const activeScene = (state.view === 'japan' || state.view === 'aus') ? groundScene : spaceScene;
+        renderer.render(activeScene, camera);
+      });
+
+      // Initial render
+      window.onload = () => {
+        onResize();
+        updateSimulation();
+      };
+      updateSimulation();
+    })();
+  </script>
+</body>
+</html>
